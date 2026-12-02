@@ -20,8 +20,13 @@ function length(value) {
   return Array.from(value).length;
 }
 
-function normalizedLength(value) {
-  return length(value.trim().toLowerCase());
+function normalizeIssueField(field, value) {
+  const trimmed = value.trim();
+  return field === 'category' ? trimmed.toLowerCase() || null : trimmed;
+}
+
+function normalizedLength(field, value) {
+  return length(normalizeIssueField(field, value) ?? '');
 }
 
 function Feedback({ children, error = false }) {
@@ -250,8 +255,10 @@ function issueIndex(issues, ownerId) {
   return { counts, categories: [...categories].sort((a, b) => a.localeCompare(b)) };
 }
 
-function useIssue(id) {
-  const [request, setRequest] = useState({});
+function useIssue(id, savedIssue) {
+  const [request, setRequest] = useState(() => savedIssue?.id === Number(id)
+    ? { id, retry: 0, issue: savedIssue }
+    : {});
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (!validId(id)) return undefined;
@@ -302,7 +309,7 @@ export function Detail() {
   const navigate = useNavigate();
   const setNotice = useNotice();
   const protectedFailure = useProtectedFailure();
-  const result = useIssue(id);
+  const result = useIssue(id, location.state?.savedIssue);
   const dialog = useRef(null);
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
@@ -340,7 +347,7 @@ export function Detail() {
           <Vote issue={issue} onVote={result.update} />
           {editable && (
             <div className="detail-actions">
-              <Link className="button button-secondary" to={`/issues/${id}/edit`}>Edit issue</Link>
+              <Link className="button button-secondary" to={`/issues/${id}/edit`} state={{ from: back }}>Edit issue</Link>
               <button className="button delete-action" type="button" onClick={() => { setError(''); dialog.current.showModal(); }}>Delete issue</button>
               <dialog ref={dialog} className="confirmation-dialog" aria-labelledby="delete-issue-title" onCancel={event => { if (pending) event.preventDefault(); }}>
                 <h2 id="delete-issue-title">Delete this issue?</h2>
@@ -478,6 +485,7 @@ function IssueFields({ issue }) {
   const { session } = useSession();
   const setNotice = useNotice();
   const navigate = useNavigate();
+  const location = useLocation();
   const protectedFailure = useProtectedFailure();
   const [values, setValues] = useState(issue
     ? { title: issue.title, description: issue.description, category: issue.category ?? '' }
@@ -497,7 +505,7 @@ function IssueFields({ issue }) {
     if (inFlight.current) return;
     const nextErrors = {};
     for (const { name, label, required, limit } of fields) {
-      const characters = normalizedLength(values[name]);
+      const characters = normalizedLength(name, values[name]);
       if ((required && !characters) || characters > limit || values[name].includes('\0')) nextErrors[name] = `${label} must be ${required ? '1 to ' : 'at most '}${limit} characters.`;
     }
     setErrors(nextErrors);
@@ -509,14 +517,22 @@ function IssueFields({ issue }) {
     inFlight.current = true;
     setPending(true);
     try {
+      const body = Object.fromEntries(fields.map(({ name }) => [name, normalizeIssueField(name, values[name])]));
       const result = await api(issue ? `/issues/${issue.id}` : '/issues', {
         method: issue ? 'PUT' : 'POST',
-        body: { ...values, category: values.category.trim() || null },
+        body,
         token: session.token,
       });
       const saved = issue ? result.foundIssue : result.newIssue;
+      if (issue && (saved?.id !== issue.id || Object.entries(body).some(([field, value]) => saved[field] !== value))) {
+        setFailure('The server did not return your saved changes. Your edits are still here.');
+        return;
+      }
       setNotice(issue ? 'Changes saved.' : 'Issue reported.');
-      navigate(`/issues/${saved.id}`, { replace: true });
+      navigate(`/issues/${saved.id}`, {
+        replace: true,
+        state: { savedIssue: saved, from: location.state?.from },
+      });
     } catch (error) {
       if (!protectedFailure(error)) setFailure(message(error));
     } finally {
@@ -534,10 +550,10 @@ function IssueFields({ issue }) {
       <form className="form-stack" noValidate onSubmit={submit}>
         {fields.map(({ name, label, limit, required }) => {
           const Input = name === 'description' ? 'textarea' : 'input';
-          const hint = `${number.format(normalizedLength(values[name]))} / ${number.format(limit)} characters`;
+          const hint = `${number.format(normalizedLength(name, values[name]))} / ${number.format(limit)} characters`;
           return (
             <Field key={name} label={required ? label : `${label} (optional)`} name={name} hint={hint} error={errors[name]}>
-              <Input id={name} name={name} required={required} rows={name === 'description' ? 4 : undefined} value={values[name]} onChange={event => setValues(current => ({ ...current, [name]: event.target.value }))} aria-invalid={Boolean(errors[name])} aria-describedby={describe(name, true, errors[name])} />
+              <Input id={name} name={name} required={required} readOnly={pending} rows={name === 'description' ? 4 : undefined} value={values[name]} onChange={event => setValues(current => ({ ...current, [name]: event.target.value }))} aria-invalid={Boolean(errors[name])} aria-describedby={describe(name, true, errors[name])} />
             </Field>
           );
         })}
