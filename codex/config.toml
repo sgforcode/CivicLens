@@ -1,0 +1,14 @@
+[agents]
+max_threads = 3
+
+[agents.frontend]
+description = "React and TypeScript frontend specialist"
+config_file = "agents/frontend.toml"
+
+[agents.backend]
+description = "Express and PostgreSQL backend specialist"
+config_file = "agents/backend.toml"
+
+[agents.reviewer]
+description = "Code quality and security reviewer"
+config_file = "agents/reviewer.toml"
