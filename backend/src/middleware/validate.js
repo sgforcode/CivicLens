@@ -1,54 +1,42 @@
 const jwt = require("jsonwebtoken");
-const JWT_KEY = process.env.JWT_KEY;
 const { User } = require("../models/auth_model");
+const { isId } = require("./validation");
 
-let validateSession = async (req, res, next) => {
-  //?options pre flight check
-  if (req.method === "OPTIONS") {
-    return next();
+function getJwtKey() {
+  const key = process.env.JWT_KEY;
+  if (!key) {
+    throw new Error("JWT_KEY is required");
+  }
+  return key;
+}
+
+const validateSession = async (req, res, next) => {
+  const token = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization ?? "")?.[1];
+  if (!token) {
+    res.status(401).set("WWW-Authenticate", "Bearer").json({ message: "Authentication required" });
+    return;
   }
 
-  //?check if token exist
-  //?token passed in headers may have 'bearer' prefix
-
-  if (!req.headers.authorization) {
-    return res.status(403).json({
-      message: `Forbidden`,
-    });
-  }
-
-  //?handle auth token as naked or bearer
-  let authToken = req.headers.authorization.includes("Bearer")
-    ? req.headers.authorization.split(" ")[1]
-    : req.headers.authorization;
-
-    
-
-  //?jwt verifies if token generated using our key
+  const key = getJwtKey();
+  let id;
   try {
-    const payload = jwt.verify(authToken, JWT_KEY);
-
-    //? we are getting the id of the user whose token we verified as payload
-    //req.user = payload
-
-    //?safer than trusting the request
-    //?comes from the database and can. be validated
-
-    let user = await User.findByPk(payload.id);
-    if (!user) {
-      return res.status(403).json({ message: "Forbidden" });
+    const payload = jwt.verify(token, key, { algorithms: ["HS256"] });
+    if (typeof payload !== "string") {
+      id = payload.id;
     }
-
-    req.user = user;
-    console.log(req.user);
-    next();
-
-  } catch (err) {
-    console.error(err);
-    return res.status(403).json({
-      message: "Forbidden",
-    });
+  } catch {
+    res.status(401).set("WWW-Authenticate", "Bearer").json({ message: "Invalid or expired token" });
+    return;
   }
+
+  const user = typeof id === "number" && isId(String(id)) ? await User.findByPk(id) : null;
+  if (!user) {
+    res.status(401).set("WWW-Authenticate", "Bearer").json({ message: "Invalid or expired token" });
+    return;
+  }
+
+  req.user = user;
+  next();
 };
 
-module.exports = { validateSession };
+module.exports = { getJwtKey, validateSession };

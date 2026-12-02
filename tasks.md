@@ -1,12 +1,14 @@
 # CivicLens task decomposition
 
-Paths describe the proposed implementation. Existing JavaScript modules move to their TypeScript counterparts as each feature is migrated.
+The backend uses Node.js, Express.js, plain JavaScript with CommonJS, and Sequelize. Paths describe the current backend implementation and planned frontend work.
 
 Sequelize remains the database layer and uses the PostgreSQL driver `pg`. The existing authentication uses bearer JWTs. React stores the token in `localStorage`. First successful login intentionally promotes self-registered viewers to editors. Account activation, bans, email verification, and admin approval are outside the current scope.
 
 ## Backend
 
-### B1 — Configure backend TypeScript and separate app creation from server startup
+### B1 — Restore the CommonJS Express entry point and separate app import from server startup
+
+**Status** — Complete. JavaScript syntax checks and the Supertest import check passed. A live `GET /` returned 200 after `npm start`.
 
 **Dependencies** — None
 
@@ -14,10 +16,7 @@ Sequelize remains the database layer and uses the PostgreSQL driver `pg`. The ex
 
 - `backend/package.json`
 - `backend/package-lock.json`
-- `backend/tsconfig.json`
 - `backend/app.js`
-- `backend/src/app.ts`
-- `backend/src/server.ts`
 
 **Acceptance criteria**
 
@@ -25,27 +24,28 @@ Existing routes stay mounted. Supertest can import the Express app without openi
 
 **Verification steps**
 
-Run the backend type check and build, then check the health route with Supertest.
+Check JavaScript syntax and run the Supertest health check. Start the server with `npm start` against a test database and check the health route over HTTP.
 
 **Parallel work** — With F1.
 
 ### B2 — Standardize Sequelize configuration and migrations
+
+**Status** — Complete. Verified fresh and legacy migrations, vote defaults, creator cleanup, and startup with an unavailable database.
 
 **Dependencies** — B1
 
 **Files to be affected**
 
 - `backend/db.js`
-- `backend/src/db.ts`
+- `backend/app.js`
 - `backend/config/`
 - `backend/.sequelizerc`
 - `backend/migrations/`
 - `backend/src/models/`
-- `backend/src/server.ts`
 
 **Acceptance criteria**
 
-Keep Sequelize with pg. API and CLI share environment-specific configuration. Migrations support fresh and existing databases. Backfill null vote counts to zero, then enforce a non-null column and zero default in the database and model. The creator reference stays nullable in the database, model, and TypeScript types, with ON DELETE SET NULL on the foreign key. Startup checks connectivity before listening. Migrations own schema changes.
+Keep Sequelize with pg. API and CLI share environment-specific configuration. Migrations support fresh and existing databases. Backfill null vote counts to zero, then enforce a non-null column and zero default in the database and model. The creator reference stays nullable in the database and Sequelize model, with ON DELETE SET NULL on the foreign key. Startup checks connectivity before listening. Migrations own schema changes.
 
 **Verification steps**
 
@@ -54,6 +54,8 @@ Migrate an empty database and a representative copy of an existing database. Ver
 **Parallel work** — With B3.
 
 ### B3 — Validate API inputs and allowlist writable fields
+
+**Status** — Complete. Verified invalid IDs, filters, JSON, body fields, and status values.
 
 **Dependencies** — B1
 
@@ -73,13 +75,15 @@ Exercise malformed IDs, array-valued filters, invalid statuses, and disallowed f
 
 ### B4 — Verify bearer JWTs and promote viewers on login
 
+**Status** — Complete. Verified bearer authentication, role promotion, password change, and legacy credentials.
+
 **Dependencies** — B2, B3
 
 **Files to be affected**
 
-- `backend/src/routes/auth.routes.ts`
-- `backend/src/controllers/auth.controller.ts`
-- `backend/src/middleware/validate.ts`
+- `backend/src/routes/auth.routes.js`
+- `backend/src/controllers/auth.controller.js`
+- `backend/src/middleware/validate.js`
 
 **Acceptance criteria**
 
@@ -93,12 +97,14 @@ Test valid, missing, malformed, and expired tokens and tokens for deleted users.
 
 ### B5 — Implement public browsing, filtering, and voting
 
+**Status** — Complete. Verified public browsing, combined filters, missing issues, and sequential and concurrent voting.
+
 **Dependencies** — B2, B3
 
 **Files to be affected**
 
-- `backend/src/routes/issues.routes.ts`
-- `backend/src/controllers/issues.controller.ts`
+- `backend/src/routes/issues.routes.js`
+- `backend/src/controllers/issues.controller.js`
 
 **Acceptance criteria**
 
@@ -112,12 +118,14 @@ Browse without a token, check combined filters and missing issues, and verify th
 
 ### B6 — Implement submission and owner edits
 
+**Status** — Complete. Verified creation defaults, field restrictions, and owner-only updates.
+
 **Dependencies** — B2–B4
 
 **Files to be affected**
 
-- `backend/src/routes/issues.routes.ts`
-- `backend/src/controllers/issues.controller.ts`
+- `backend/src/routes/issues.routes.js`
+- `backend/src/controllers/issues.controller.js`
 
 **Acceptance criteria**
 
@@ -131,16 +139,17 @@ Check creator and defaults. Test owner and non-owner edits and rejection of clie
 
 ### B7 — Implement status moderation and deletion
 
+**Status** — Complete. Verified admin status changes and user deletion, owner and admin issue deletion, and creator cleanup.
+
 **Dependencies** — B2–B4
 
 **Files to be affected**
 
-- `backend/src/routes/issues.routes.ts`
-- `backend/src/controllers/issues.controller.ts`
-- `backend/src/routes/users.routes.ts`
-- `backend/src/controllers/users.controller.ts`
-- `backend/src/middleware/requireRole.ts`
-- `backend/src/app.ts`
+- `backend/src/routes/issues.routes.js`
+- `backend/src/controllers/issues.controller.js`
+- `backend/src/routes/users.routes.js`
+- `backend/src/controllers/users.controller.js`
+- `backend/src/middleware/requireRole.js`
 
 **Acceptance criteria**
 
@@ -166,7 +175,7 @@ Compare editor and admin requests, reject unsupported statuses, and confirm an i
 - `frontend/vite.config.ts`
 - `frontend/index.html`
 - `frontend/src/main.tsx`
-- `backend/src/app.ts` (CORS if deployed separately)
+- `backend/app.js` (CORS if deployed separately)
 
 **Acceptance criteria**
 
@@ -339,6 +348,8 @@ Walk through the UI as an owner, another editor, and an admin. Confirm the UI re
 ## Verification
 
 ### T1 — Verify the API with Jest and Supertest
+
+**Status** — Complete. All 14 Jest and Supertest tests passed against the CommonJS backend on a dedicated PostgreSQL instance.
 
 **Dependencies** — B2 for database setup. B3–B7 for their corresponding endpoint tests.
 

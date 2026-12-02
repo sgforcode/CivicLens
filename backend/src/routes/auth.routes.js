@@ -1,13 +1,12 @@
-const express=require("express")
-const router = express.Router()
-const registerValidation = require("../middleware/registerValidation")
-const { validateSession } = require("../middleware/validate")
-const {userRegister,userLogin, userResetpassword} =require("../controllers/auth.controller")
+const { Router } = require("express");
+const { userRegister, userLogin, userResetpassword } = require("../controllers/auth.controller");
+const { validateSession } = require("../middleware/validate");
+const { rejectQuery, validateLogin, validatePasswordChange, validateRegister } = require("../middleware/validation");
 
-router.post("/auth/register", registerValidation, userRegister)
+const router = Router();
 
-router.post("/auth/login",userLogin)
+router.post("/auth/register", rejectQuery, validateRegister, userRegister);
+router.post("/auth/login", rejectQuery, validateLogin, userLogin);
+router.put("/auth/resetpassword", validateSession, rejectQuery, validatePasswordChange, userResetpassword);
 
-router.put('/auth/resetpassword',validateSession,userResetpassword)
-
-module.exports=router
+module.exports = router;

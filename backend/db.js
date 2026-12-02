@@ -1,9 +1,10 @@
-const {Sequelize, DataTypes}=require("sequelize")
+const { Sequelize, DataTypes } = require("sequelize");
 
-//instantiate sequelize 
-const db = new Sequelize(process.env.DB_URL,{
-    logging:true
-})
+const environments = require("./config/config");
+const environment = process.env.NODE_ENV || 'development';
+if (!Object.hasOwn(environments, environment)) {
+  throw new Error('Unsupported database environment');
+}
+const db = new Sequelize(environments[environment]);
 
-
-module.exports={db, Sequelize, DataTypes}
+module.exports = { db, Sequelize, DataTypes };

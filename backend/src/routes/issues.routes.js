@@ -1,41 +1,22 @@
-/*Create Issue Routes
-
-Routes to implement:
- GET /issues  
-- GET /issues/:id  
-- POST /issues  
-- PUT /issues/:id  
-- DELETE /issues/:id  
- */
-
-const express = require("express");
-const router = express.Router();
-const issueValidation = require("../middleware/issueValidation");
-const { validateSession } = require("../middleware/validate")
-const requireRole =require("../middleware/requireRole")
+const { Router } = require("express");
 const {
-  getAllissues,
-  getIssueById,
-  createIssue,
-  updateIssue,
-  deleteIssue,
+  createIssue, deleteIssue, getAllissues, getIssueById, updateIssue, updateIssueStatus, voteForIssue,
 } = require("../controllers/issues.controller");
+const requireRole = require("../middleware/requireRole");
+const { validateSession } = require("../middleware/validate");
+const {
+  rejectQuery, validateId, validateIssueCreate, validateIssueEdit, validateIssueFilters, validateNoFields, validateStatus,
+} = require("../middleware/validation");
 
+const router = Router();
+const editorOrAdmin = requireRole("editor", "admin");
 
-
-//- GET /issues
-router.get("/issues", getAllissues);
-
-//- POST /issues
-router.post("/issues",validateSession,requireRole("editor", "admin"),  createIssue);
-
-//- PUT /issues/:id
-router.put("/issues/:id",validateSession,requireRole("editor", "admin"),  updateIssue);
-
-//- DELETE /issues/:id
-router.delete("/issues/:id",validateSession,requireRole("editor", "admin"),  deleteIssue);
-
-//- GET /issues/:id
-router.get("/issues/:id", getIssueById);
+router.get("/issues", validateIssueFilters, getAllissues);
+router.get("/issues/:id", validateId, rejectQuery, getIssueById);
+router.post("/issues/:id/vote", validateId, rejectQuery, validateNoFields, voteForIssue);
+router.post("/issues", validateSession, editorOrAdmin, rejectQuery, validateIssueCreate, createIssue);
+router.put("/issues/:id", validateSession, editorOrAdmin, validateId, rejectQuery, validateIssueEdit, updateIssue);
+router.patch("/issues/:id/status", validateSession, requireRole("admin"), validateId, rejectQuery, validateStatus, updateIssueStatus);
+router.delete("/issues/:id", validateSession, editorOrAdmin, validateId, rejectQuery, validateNoFields, deleteIssue);
 
 module.exports = router;
