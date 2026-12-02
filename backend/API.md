@@ -1,6 +1,6 @@
 # CivicLens API
 
-Use the Express server origin as the base URL. The paths below have no API prefix. Send JSON with `Content-Type: application/json` when a route accepts a body. Success and error responses are JSON.
+Use the Express server origin as the base URL and each path exactly as listed. Send JSON with `Content-Type: application/json` when a route accepts a body. Success and error responses are JSON.
 
 ## Endpoints
 
@@ -9,6 +9,7 @@ Use the Express server origin as the base URL. The paths below have no API prefi
 | `GET /` | Public | — | `200 { status: "ok" }` |
 | `POST /auth/register` | Public | `{ fullname, email, password }` | `200 { message, newUser, token }` |
 | `POST /auth/login` | Public | `{ email, password }` | `200 { message, id, role, token }` |
+| `GET /api/auth/me` | Signed-in user | — | `200 { id, role }` with `Cache-Control: no-store` |
 | `PUT /auth/resetpassword` | Signed-in user | `{ currentPassword, newPassword, email? }` | `200 { message }` |
 | `GET /issues` | Public | Optional `category` and `status` query filters | `200 { message, getAll: Issue[] }` |
 | `GET /issues/:id` | Public | Issue ID | `200 { message, issue }` |
@@ -66,7 +67,7 @@ Registration requires a nonblank name of up to 100 characters, a valid email of 
 ## Issue validation and business rules
 
 - All IDs are positive PostgreSQL 32-bit integers.
-- Title and description are required for creation, with limits of 50 and 100 characters respectively. Category is optional and can be null. When supplied as text, it must be nonblank and at most 255 characters. Issue text is trimmed and stored in lowercase. Field limits apply after normalization.
+- Title and description are required for creation, with limits of 50 and 100 characters respectively. Category is optional and can be null. When supplied as text, it must be nonblank and at most 255 characters. Titles and descriptions are trimmed and preserve capitalization. Categories are trimmed and stored in lowercase. Field limits apply after normalization.
 - Provide filters as single query values, for example `GET /issues?category=lighting&status=open`. Filters combine using AND. An empty result returns `getAll: []`.
 - Creation sets `createdBy` from the signed-in user, `status` to `open`, and `votes` to zero. The owner edit accepts only the supported JSON fields. Client-supplied IDs, owner, timestamps, status, and vote totals are rejected on creation and edit.
 - Any issue can receive repeated anonymous votes. Each accepted request adds one vote atomically. Refresh issue details for the current count if requests overlap.

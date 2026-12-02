@@ -12,13 +12,13 @@ const Issue = db.define("issue", {
     type: DataTypes.STRING(50),
     allowNull: false,
     validate: { notEmpty: true },
-    set(value) { this.setDataValue('title', normalizeIssueText(value)); },
+    set(value) { this.setDataValue('title', value.trim()); },
   },
   description: {
     type: DataTypes.STRING(100),
     allowNull: false,
     validate: { notEmpty: true },
-    set(value) { this.setDataValue('description', normalizeIssueText(value)); },
+    set(value) { this.setDataValue('description', value.trim()); },
   },
   category: {
     type: DataTypes.STRING,

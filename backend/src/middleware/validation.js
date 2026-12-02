@@ -58,8 +58,8 @@ function validateBody(rules, required, requireFields = false) {
 
 const category = textField(255, normalizeIssueText);
 const issueFields = {
-  title: textField(50, normalizeIssueText),
-  description: textField(100, normalizeIssueText),
+  title: textField(50),
+  description: textField(100),
   category: (value) => value === null || category(value),
 };
 

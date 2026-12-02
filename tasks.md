@@ -163,7 +163,11 @@ Compare editor and admin requests, reject unsupported statuses, and confirm an i
 
 ## Frontend
 
-### F1 — Scaffold React and TypeScript with Vite
+The MVP uses a shared public issue register, with common navigation and contextual owner actions. React, Vite, JavaScript/JSX, token-based CSS, and React Router form the frontend stack. Admin interfaces are deferred. Existing backend permissions remain in effect.
+
+### F1 — Scaffold React and JavaScript with Vite
+
+**Status** — Complete. Vite production build and local proxy verified.
 
 **Dependencies** — None
 
@@ -171,33 +175,33 @@ Compare editor and admin requests, reject unsupported statuses, and confirm an i
 
 - `frontend/package.json`
 - `frontend/package-lock.json`
-- `frontend/tsconfig*.json`
-- `frontend/vite.config.ts`
+- `frontend/vite.config.js`
 - `frontend/index.html`
-- `frontend/src/main.tsx`
-- `backend/app.js` (CORS if deployed separately)
+- `frontend/src/main.jsx`
 
 **Acceptance criteria**
 
-The frontend starts, type-checks, and builds. A Vite development proxy forwards API calls to Express. A separate production API origin uses the configured frontend origin for CORS.
+The frontend starts and builds. A Vite development proxy forwards API calls to Express. A separate production API origin uses the configured frontend origin for CORS.
 
 **Verification steps**
 
-Run the frontend dev server, type check, and build. Check proxied API calls and verify production API URL and cross-origin access if applicable.
+Run the frontend dev server and production build. Check proxied API calls and verify production API URL and cross-origin access if applicable.
 
 **Parallel work** — With B1. Coordinate any CORS change with the Express setup.
 
 ### F2 — Set up the five core page components
 
+**Status** — Complete. Core screens verified in Chrome.
+
 **Dependencies** — F1
 
 **Files to be affected**
 
-- `frontend/src/pages/`
+- `frontend/src/pages.jsx`
 
 **Acceptance criteria**
 
-Login, Register, Issue List, Issue Detail, and Create Issue page components exist. Edit Issue and admin user deletion are added in F9.
+Login, Register, Issue List, Issue Detail, and Create Issue page components exist. Owner editing and deletion are added in F9.
 
 **Verification steps**
 
@@ -205,14 +209,15 @@ Render each core page and check its form or content area.
 
 **Parallel work** — With F3. Individual pages can also proceed independently.
 
-### F3 — Build the typed fetch client
+### F3 — Build the shared fetch client
+
+**Status** — Complete. Public and authenticated requests verified against Express.
 
 **Dependencies** — F1 and agreed API contracts
 
 **Files to be affected**
 
-- `frontend/src/api/client.ts`
-- `frontend/src/api/types.ts`
+- `frontend/src/service.jsx`
 
 **Acceptance criteria**
 
@@ -226,17 +231,19 @@ Check requests and responses for public success, protected success, and API erro
 
 ### F4 — Connect registration, login, and sign-out
 
+**Status** — Complete. Registration, sign-in, verified session restoration, and sign-out passed.
+
 **Dependencies** — F2, F3 to build. B4 for live verification.
 
 **Files to be affected**
 
-- `frontend/src/pages/` (Login and Register)
-- `frontend/src/auth/`
-- `frontend/src/api/client.ts`
+- `frontend/src/pages.jsx` (Login and Register)
+- `frontend/src/service.jsx`
+- `frontend/src/service.jsx`
 
 **Acceptance criteria**
 
-Successful login stores the JWT in localStorage. Reload restores stored sign-in state. Protected calls send the bearer token. Sign-out or rejection of the token clears stored sign-in state.
+Successful login stores the JWT in localStorage. Reload verifies the saved token through `GET /api/auth/me` and restores the current user ID and role. Protected calls send the bearer token. Sign-out or rejection of the token clears stored sign-in state.
 
 **Verification steps**
 
@@ -246,17 +253,20 @@ Register, log in, reload, inspect a protected request, then verify sign-out and 
 
 ### F5 — Display, filter, and vote on issues
 
+**Status** — Complete. Category and status filtering, issue detail, and repeat public voting passed.
+
 **Dependencies** — F2, F3 to build. B5 for live verification.
 
 **Files to be affected**
 
-- `frontend/src/pages/` (Issue List and Issue Detail)
-- `frontend/src/components/` (filters and voting)
-- `frontend/src/api/`
+- `frontend/src/pages.jsx` (Issue List and Issue Detail)
+- `frontend/src/service.jsx`
 
 **Acceptance criteria**
 
 The list displays title, category, and status. Visitors can filter, view details, and vote repeatedly. The vote button is disabled during a request for that issue and re-enabled on success or failure.
+
+The header hides issue-view tabs for visitors and viewers. Signed-in editors can switch between All issues and My issues. My issues shows reports created by the signed-in user.
 
 **Verification steps**
 
@@ -266,13 +276,14 @@ Browse anonymously, apply filters, open details, and vote repeatedly. Check butt
 
 ### F6 — Build the controlled create-issue form
 
+**Status** — Complete. Created an issue through the real API and verified the saved detail.
+
 **Dependencies** — F2, F3 to build. F4 and B6 for live verification.
 
 **Files to be affected**
 
-- `frontend/src/pages/` (Create Issue)
-- `frontend/src/components/IssueForm.tsx`
-- `frontend/src/api/`
+- `frontend/src/pages.jsx` (Create Issue)
+- `frontend/src/service.jsx`
 
 **Acceptance criteria**
 
@@ -286,14 +297,16 @@ Submit valid and invalid forms as an editor. Confirm a valid issue appears in th
 
 ### F7 — Add routing with react-router-dom
 
+**Status** — Complete. Routing, direct issue links, and reload verified.
+
 **Dependencies** — F2 to wire routes. F4–F6 for full navigation verification.
 
 **Files to be affected**
 
 - `frontend/package.json`
 - `frontend/package-lock.json`
-- `frontend/src/main.tsx`
-- `frontend/src/App.tsx`
+- `frontend/src/main.jsx`
+- `frontend/src/App.jsx`
 
 **Acceptance criteria**
 
@@ -307,12 +320,13 @@ Navigate among pages, open a detail URL directly, and refresh it.
 
 ### F8 — Protect routes that require sign-in
 
+**Status** — Complete. Protected reporting redirects to sign-in and restores the destination.
+
 **Dependencies** — F4, F7
 
 **Files to be affected**
 
-- `frontend/src/auth/RequireSession.tsx`
-- `frontend/src/App.tsx`
+- `frontend/src/App.jsx`
 
 **Acceptance criteria**
 
@@ -324,32 +338,33 @@ Open a protected URL signed out, signed in, and with a rejected token. Check pub
 
 **Parallel work** — With backend test development.
 
-### F9 — Add owner editing and admin controls
+### F9 — Add owner editing and deletion
+
+**Status** — Complete for the revised MVP. Owner edit and confirmed deletion passed. Admin interactions are deferred.
 
 **Dependencies** — F8 to wire protected routes. B6 and B7 for live verification.
 
 **Files to be affected**
 
-- `frontend/src/App.tsx`
-- `frontend/src/pages/` (Edit Issue, Issue Detail, admin user deletion)
-- `frontend/src/components/` (shared issue form and moderation controls)
-- `frontend/src/api/`
+- `frontend/src/App.jsx`
+- `frontend/src/pages.jsx` (Edit Issue and Issue Detail)
+- `frontend/src/service.jsx`
 
 **Acceptance criteria**
 
-Owner edit forms expose title, description, and category. Editors can delete their own issues. Admins can change any issue's status, delete any issue, and delete users.
+Owner edit forms expose title, description, and category. Confirmed issue deletion is offered to the owner. Backend admin permissions remain available through their existing API contracts.
 
 **Verification steps**
 
-Walk through the UI as an owner, another editor, and an admin. Confirm the UI reflects permissions and API results.
+Verify editing and deletion as the owner and confirm the controls are absent for signed-out visitors and other users.
 
-**Parallel work** — Owner editing and user-deletion UI can proceed independently.
+**Scope** — Admin screens and actions are deferred.
 
 ## Verification
 
 ### T1 — Verify the API with Jest and Supertest
 
-**Status** — Complete. All 14 Jest and Supertest tests passed against the CommonJS backend on a dedicated PostgreSQL instance.
+**Status** — Complete. All 15 Jest and Supertest tests passed against the CommonJS backend on a dedicated PostgreSQL instance, including session-profile authorization.
 
 **Dependencies** — B2 for database setup. B3–B7 for their corresponding endpoint tests.
 
@@ -372,6 +387,8 @@ Apply migrations and run Jest. Await all concurrent vote requests before asserti
 
 ### T2 — Verify integrated browser flows
 
+**Status** — Core MVP flows passed in Chrome against Express and isolated PostgreSQL. The register was checked at 360, 768, 1024, and 1440 pixels.
+
 **Dependencies** — F1–F9 and T1 for the full pass.
 
 **Files to be affected**
@@ -380,10 +397,10 @@ None planned.
 
 **Acceptance criteria**
 
-Public, editor, and admin workflows work through React and Express.
+Public and owner workflows work through React and Express. Admin permissions remain covered by backend tests.
 
 **Verification steps**
 
-Run both apps and walk through browsing, voting, registration, login, protected navigation, submission, owner edits and deletion, and admin moderation.
+Run both apps and walk through browsing, voting, registration, login, protected navigation, submission, and owner edits and deletion.
 
 **Parallel work** — Verify individual flows as they become available.

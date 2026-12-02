@@ -2,7 +2,7 @@
 
 ## Technology Stack
 
-- Frontend: React, TypeScript, Vite
+- Frontend: React, Vite, JavaScript and JSX, CSS, React Router
 - Backend: Node.js, Express.js, plain JavaScript (CommonJS), Sequelize ORM
 - Database: PostgreSQL with pg
 - Testing: Jest and Supertest
@@ -12,7 +12,7 @@
 - Separate frontend and backend directories.
 - Use RESTful API conventions.
 - Separate routes, controllers, and database queries.
-- Use TypeScript for frontend code and plain JavaScript (.js) with CommonJS for backend code.
+- Use JavaScript and JSX for frontend code and plain JavaScript (.js) with CommonJS for backend code.
 - Use Sequelize.
 
 ## Development Rules
@@ -47,7 +47,7 @@ A task is complete when:
 
 - Acceptance criteria are satisfied.
 - Relevant tests pass.
-- JavaScript syntax checks pass for backend changes, and TypeScript checks pass for frontend changes.
+- JavaScript syntax checks pass for backend changes, and the production build passes for frontend changes.
 - No unrelated functionality was changed.
 
 ## Technology Stack and Architectural Constraints

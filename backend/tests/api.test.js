@@ -167,7 +167,8 @@ test('B3: invalid IDs, filters, bodies, status, and writable fields return JSON 
   await api.get('/issues?status=unknown').expect(400);
   await api.post('/issues').set('Authorization', editorToken).send({ ...draft, title: [] }).expect(400);
   await api.post('/issues').set('Authorization', editorToken).send({ ...draft, description: ' ' }).expect(400);
-  await api.post('/issues').set('Authorization', editorToken).send({ ...draft, title: 'İ'.repeat(50) }).expect(400);
+  await api.post('/issues').set('Authorization', editorToken).send({ ...draft, title: 'İ'.repeat(51) }).expect(400);
+  await api.post('/issues').set('Authorization', editorToken).send({ ...draft, category: 'İ'.repeat(128) }).expect(400);
   await api.post('/issues').set('Authorization', editorToken).send({ ...draft, category: 'a\u0000b' }).expect(400);
   await api.post('/auth/register').send({ fullname: 'a\u0000b', email: editor.email, password }).expect(400);
   await api.post('/issues').set('Authorization', editorToken)
@@ -259,10 +260,21 @@ test('B6: server owns creator, status and votes, and only the owner can edit iss
   await api.put(endpoint).query({ status: 'closed' }).set('Authorization', owner).send({ title: 'Edited' }).expect(400);
   await api.put(endpoint).set('Authorization', other).send({ title: 'Other edit' }).expect(403);
   await api.put(endpoint).set('Authorization', administrator).send({ title: 'Admin edit' }).expect(403);
-  await api.put(endpoint).set('Authorization', owner).send({ title: 'Edited' }).expect(200);
-  await api.get(endpoint).expect(200).expect(({ body }) => {
-    expect(body.issue).toMatchObject({ title: 'edited', status: 'open', votes: 0, createdBy: users[0].id });
-  });
+  await api.put(endpoint).set('Authorization', owner).send({ title: 'BROKEN LIGHT' }).expect(200)
+    .expect(({ body }) => expect(body.foundIssue).toMatchObject({
+      title: 'BROKEN LIGHT', description: draft.description, category: draft.category,
+    }));
+  const changes = { title: 'Edited Light', description: 'The LED is out near Main St.', category: 'Safety' };
+  const saved = { ...changes, category: 'safety', status: 'open', votes: 0, createdBy: users[0].id };
+  await api.put(endpoint).set('Authorization', owner).send(changes).expect(200)
+    .expect(({ body }) => expect(body.foundIssue).toMatchObject(saved));
+  expect((await Issue.findByPk(issue.id)).toJSON()).toMatchObject(saved);
+  await api.get(endpoint).expect(200)
+    .expect(({ body }) => expect(body.issue).toMatchObject(saved));
+  await api.get('/issues').query({ category: 'safety' }).expect(200)
+    .expect(({ body }) => expect(body.getAll).toEqual([expect.objectContaining(saved)]));
+  await api.put(endpoint).set('Authorization', owner).send({ category: null }).expect(200)
+    .expect(({ body }) => expect(body.foundIssue).toMatchObject({ ...saved, category: null }));
 });
 
 test('B7: moderation is admin-only and user deletion clears ownership without losing issues', async () => {
@@ -302,4 +314,17 @@ test('unexpected database errors return a single generic JSON response', async (
   } finally {
     failure.mockRestore();
   }
+});
+
+test('session profile returns the current role and rejects unauthorized requests', async () => {
+  const endpoint = '/api/auth/me';
+  const authorization = bearer(users[0]);
+  await api.get(endpoint).expect(401);
+  await api.get(endpoint).set('Authorization', bearer(users[0], '-1s')).expect(401);
+  await api.get(endpoint).query({ id: users[1].id }).set('Authorization', authorization).expect(400);
+  await api.get(endpoint).set('Authorization', authorization)
+    .expect('Cache-Control', 'no-store').expect(200, { id: users[0].id, role: 'editor' });
+  await users[0].update({ role: 'viewer' });
+  await api.get(endpoint).set('Authorization', authorization)
+    .expect(200, { id: users[0].id, role: 'viewer' });
 });
