@@ -4,6 +4,7 @@ const { db } = require("./db");
 const authRoutes = require("./src/routes/auth.routes");
 const issuesRoutes = require("./src/routes/issues.routes");
 const usersRoutes = require("./src/routes/users.routes");
+const adminRoutes = require("./src/routes/admin.routes");
 const errorHandler = require("./src/middleware/errorhandler");
 
 const app = express();
@@ -13,7 +14,7 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
 }));
 app.use(express.json());
-app.use(authRoutes, issuesRoutes, usersRoutes);
+app.use(authRoutes, issuesRoutes, usersRoutes, adminRoutes);
 app.get('/', (_req, res) => {
   res.json({ status: 'ok' });
 });

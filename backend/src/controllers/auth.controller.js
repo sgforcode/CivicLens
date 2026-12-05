@@ -82,8 +82,8 @@ const userResetpassword = async (req, res) => {
 };
 
 const getSessionProfile = (req, res) => {
-  const { id, role } = req.user;
-  res.set("Cache-Control", "no-store").json({ id, role });
+  const { id, role, fullname } = req.user;
+  res.set("Cache-Control", "no-store").json({ id, role, fullname });
 };
 
 module.exports = { userRegister, userLogin, userResetpassword, getSessionProfile };

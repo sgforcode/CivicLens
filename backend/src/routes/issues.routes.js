@@ -1,9 +1,9 @@
 const { Router } = require("express");
 const {
-  createIssue, deleteIssue, getAllissues, getIssueById, updateIssue, updateIssueStatus, voteForIssue,
+  createIssue, deleteIssue, getAllissues, getIssueById, getIssueCategories, updateIssue, updateIssueStatus, voteForIssue,
 } = require("../controllers/issues.controller");
 const requireRole = require("../middleware/requireRole");
-const { validateSession } = require("../middleware/validate");
+const { optionallyValidateSession, validateSession } = require("../middleware/validate");
 const {
   rejectQuery, validateId, validateIssueCreate, validateIssueEdit, validateIssueFilters, validateNoFields, validateStatus,
 } = require("../middleware/validation");
@@ -11,8 +11,9 @@ const {
 const router = Router();
 const editorOrAdmin = requireRole("editor", "admin");
 
-router.get("/issues", validateIssueFilters, getAllissues);
-router.get("/issues/:id", validateId, rejectQuery, getIssueById);
+router.get("/issue-categories", rejectQuery, validateNoFields, getIssueCategories);
+router.get("/issues", validateIssueFilters, optionallyValidateSession, getAllissues);
+router.get("/issues/:id", validateId, rejectQuery, optionallyValidateSession, getIssueById);
 router.post("/issues/:id/vote", validateId, rejectQuery, validateNoFields, voteForIssue);
 router.post("/issues", validateSession, editorOrAdmin, rejectQuery, validateIssueCreate, createIssue);
 router.put("/issues/:id", validateSession, editorOrAdmin, validateId, rejectQuery, validateIssueEdit, updateIssue);

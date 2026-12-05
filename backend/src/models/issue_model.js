@@ -1,9 +1,14 @@
 const { db, DataTypes } = require("../../db");
 
 const statuses = ["open", "in_progress", "closed"];
+const standardCategories = Object.freeze(["lighting", "park", "public property", "roads", "traffic signals", "uncategorized", "other"]);
 
 function normalizeIssueText(value) {
   return value.trim().toLowerCase();
+}
+
+function isStandardCategory(value) {
+  return value === null || standardCategories.includes(normalizeIssueText(value));
 }
 
 const Issue = db.define("issue", {
@@ -48,4 +53,4 @@ const Issue = db.define("issue", {
   updatedAt: DataTypes.DATE,
 }, { tableName: "issues" });
 
-module.exports = { Issue, statuses, normalizeIssueText };
+module.exports = { Issue, statuses, normalizeIssueText, standardCategories, isStandardCategory };

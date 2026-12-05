@@ -1,4 +1,4 @@
-const { normalizeIssueText, statuses } = require("../models/issue_model");
+const { isStandardCategory, normalizeIssueText, statuses } = require("../models/issue_model");
 
 function isId(value) {
   return typeof value === "string" && /^[1-9]\d*$/.test(value) && Number(value) <= 2147483647;
@@ -66,8 +66,58 @@ const issueFields = {
 const validateRegister = validateBody({ fullname: textField(100), email, password: newPassword }, ["fullname", "email", "password"]);
 const validateLogin = validateBody({ email, password }, ["email", "password"]);
 const validatePasswordChange = validateBody({ email, currentPassword: password, newPassword }, ["currentPassword", "newPassword"]);
-const validateIssueCreate = validateBody(issueFields, ["title", "description"]);
+const validateIssueCreate = validateBody({
+  ...issueFields,
+  category: value => issueFields.category(value) && isStandardCategory(value),
+}, ["title", "description"]);
 const validateIssueEdit = validateBody(issueFields, [], true);
+const issueSorts = ["newest", "oldest", "most_voted"];
+const accountRoles = ["viewer", "editor", "admin"];
+const timestamp = value => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
+    return false;
+  }
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString() === value;
+};
+const validateAdminIssueBody = validateBody({
+  ...issueFields,
+  status: isStatus,
+  expectedUpdatedAt: timestamp,
+}, [], true);
+const validateAdminIssueEdit = (req, res, next) => {
+  validateAdminIssueBody(req, res, () => {
+    if (!Object.keys(req.body).some(field => field !== "expectedUpdatedAt")) {
+      res.status(400).json({ message: "At least one issue field is required" });
+      return;
+    }
+    next();
+  });
+};
+
+const listOptions = {
+  search: textField(100),
+  page: isId,
+  limit: value => isId(value) && Number(value) <= 100,
+  includeTotals: value => value === "true" || value === "false",
+};
+const validateListQuery = rules => (req, res, next) => {
+  for (const [key, value] of Object.entries(req.query)) {
+    if (!Object.hasOwn(rules, key) || !rules[key](value)) {
+      res.status(400).json({ message: `Invalid or unsupported filter: ${key}` });
+      return;
+    }
+  }
+  next();
+};
+const validateAdminIssueList = validateListQuery({
+  ...listOptions, status: isStatus, category, sort: value => issueSorts.includes(value),
+});
+const validateAdminUserList = validateListQuery({
+  ...listOptions,
+  role: value => accountRoles.includes(value),
+  sort: value => ["name_asc", "name_desc", "newest", "oldest"].includes(value),
+});
 const validateStatus = validateBody({ status: isStatus }, ["status"]);
 const validateEmptyObject = validateBody({}, []);
 
@@ -79,16 +129,9 @@ const validateNoFields = (req, res, next) => {
   validateEmptyObject(req, res, next);
 };
 
-const validateIssueFilters = (req, res, next) => {
-  for (const [key, value] of Object.entries(req.query)) {
-    if ((key === "category" && category(value)) || (key === "status" && isStatus(value))) {
-      continue;
-    }
-    res.status(400).json({ message: `Invalid or unsupported filter: ${key}` });
-    return;
-  }
-  next();
-};
+const validateIssueFilters = validateListQuery({
+  ...listOptions, scope: value => value === "mine", category, status: isStatus, sort: value => issueSorts.includes(value),
+});
 
 const rejectQuery = (req, res, next) => {
   if (Object.keys(req.query).length > 0) {
@@ -107,6 +150,9 @@ module.exports = {
   validatePasswordChange,
   validateIssueCreate,
   validateIssueEdit,
+  validateAdminIssueEdit,
+  validateAdminIssueList,
+  validateAdminUserList,
   validateStatus,
   validateNoFields,
   validateIssueFilters,

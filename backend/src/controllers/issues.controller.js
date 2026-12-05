@@ -1,30 +1,28 @@
-const { Issue, normalizeIssueText } = require("../models/issue_model");
+const { Issue, standardCategories } = require("../models/issue_model");
+const { createIssueWithActivity, editIssueWithActivity, incrementIssueVotes } = require("../queries/issueChanges.queries");
+const { getPublicIssue, listPublicIssues, projectPublicIssue } = require("../queries/publicIssues.queries");
 
 const getAllissues = async (req, res) => {
-  const where = {};
-  if (typeof req.query.category === "string") {
-    where.category = normalizeIssueText(req.query.category);
-  }
-  if (typeof req.query.status === "string") {
-    where.status = req.query.status;
-  }
-  const getAll = await Issue.findAll({ where });
-  res.json({ message: "All issues", getAll });
+  const results = await listPublicIssues(req.query, req.user);
+  res.json({ message: "All issues", ...results });
 };
 
+const getIssueCategories = (_req, res) => res.json({ categories: standardCategories });
+
 const getIssueById = async (req, res) => {
-  const issue = await Issue.findByPk(Number(req.params.id));
-  if (!issue) {
+  const id = Number(req.params.id);
+  const result = await getPublicIssue(id, req.user);
+  if (!result) {
     res.status(404).json({ message: "Issue not found" });
     return;
   }
 
-  res.json({ message: `Issue ${issue.id} found`, issue });
+  res.json({ message: `Issue ${id} found`, ...result });
 };
 
 const createIssue = async (req, res) => {
   const { title, description, category } = req.body;
-  const newIssue = await Issue.create({
+  const newIssue = await createIssueWithActivity({
     title,
     description,
     category: category ?? null,
@@ -33,61 +31,49 @@ const createIssue = async (req, res) => {
     votes: 0,
   });
 
-  res.status(201).json({ Message: "Issue creation successfull", newIssue });
+  res.status(201).json({ Message: "Issue creation successfull", newIssue: projectPublicIssue(newIssue, req.user) });
 };
 
 const updateIssue = async (req, res) => {
-  const foundIssue = await Issue.findByPk(Number(req.params.id));
-  if (!foundIssue) {
+  const id = Number(req.params.id);
+  const result = await editIssueWithActivity(id, req.body, req.user);
+  if (result.missing) {
     res.status(404).json({ message: "Issue not found" });
     return;
   }
-  if (foundIssue.createdBy !== req.user.id) {
+  if (result.forbidden) {
     res.status(403).json({ message: "Forbidden" });
     return;
   }
 
-  const { title, description, category } = req.body;
-  const [updated, issues] = await Issue.update(
-    { title, description, category },
-    { where: { id: foundIssue.id, createdBy: req.user.id }, returning: true },
-  );
-  if (!updated) {
-    res.status(409).json({ message: "Issue changed during this request" });
+  if (result.invalidCategory) {
+    res.status(400).json({ message: "Invalid or unsupported field: category" });
     return;
   }
-  res.json({ message: `Issue ${foundIssue.id} updated successfully`, foundIssue: issues[0] });
+  res.json({
+    message: `Issue ${id} updated successfully`,
+    foundIssue: projectPublicIssue(result.issue, req.user),
+  });
 };
 
 const voteForIssue = async (req, res) => {
-  const options = {
-    by: 1,
-    where: { id: Number(req.params.id) },
-    returning: true,
-  };
-  const [rows] = await Issue.increment("votes", options);
-  // Sequelize v6 returns PostgreSQL's updated rows and affected count as an inner tuple.
-  const [issues] = rows;
-  const issue = issues[0];
+  const issue = await incrementIssueVotes(Number(req.params.id));
   if (!issue) {
     res.status(404).json({ message: "Issue not found" });
     return;
   }
 
-  res.json({ message: "Vote recorded", issue });
+  res.json({ message: "Vote recorded", issue: projectPublicIssue(issue) });
 };
 
 const updateIssueStatus = async (req, res) => {
-  const [updated, [issue]] = await Issue.update(
-    { status: req.body.status },
-    { where: { id: Number(req.params.id) }, returning: true },
-  );
-  if (!updated) {
+  const result = await editIssueWithActivity(Number(req.params.id), req.body);
+  if (result.missing) {
     res.status(404).json({ message: "Issue not found" });
     return;
   }
 
-  res.json({ message: "Issue status updated", issue });
+  res.json({ message: "Issue status updated", issue: projectPublicIssue(result.issue) });
 };
 
 const deleteIssue = async (req, res) => {
@@ -111,12 +97,16 @@ const deleteIssue = async (req, res) => {
     res.status(409).json({ message: "Issue changed during this request" });
     return;
   }
-  res.json({ message: `Issue ${deleteCount.id} deleted successfully`, deleteCount });
+  res.json({
+    message: `Issue ${deleteCount.id} deleted successfully`,
+    deleteCount: projectPublicIssue(deleteCount, req.user),
+  });
 };
 
 module.exports = {
   getAllissues,
   getIssueById,
+  getIssueCategories,
   createIssue,
   updateIssue,
   voteForIssue,

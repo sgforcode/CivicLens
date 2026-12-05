@@ -9,16 +9,21 @@ Use the Express server origin as the base URL and each path exactly as listed. S
 | `GET /` | Public | — | `200 { status: "ok" }` |
 | `POST /auth/register` | Public | `{ fullname, email, password }` | `200 { message, newUser, token }` |
 | `POST /auth/login` | Public | `{ email, password }` | `200 { message, id, role, token }` |
-| `GET /api/auth/me` | Signed-in user | — | `200 { id, role }` with `Cache-Control: no-store` |
+| `GET /api/auth/me` | Signed-in user | — | `200 { id, role, fullname }` with `Cache-Control: no-store` |
 | `PUT /auth/resetpassword` | Signed-in user | `{ currentPassword, newPassword, email? }` | `200 { message }` |
-| `GET /issues` | Public | Optional `category` and `status` query filters | `200 { message, getAll: Issue[] }` |
-| `GET /issues/:id` | Public | Issue ID | `200 { message, issue }` |
+| `GET /issue-categories` | Public | — | `200 { categories: string[] }` |
+| `GET /issues` | Public, with optional bearer for ownership | Optional `search`, `status`, `category`, `sort`, `page`, `limit`, `scope=mine` | `200 { message, getAll: Issue[], total, totals, categories, page, limit }` |
+| `GET /issues/:id` | Public, with optional bearer for ownership | Issue ID | `200 { message, issue, activity }` |
 | `POST /issues` | Editor or admin | `{ title, description, category? }` | `201 { Message, newIssue }` |
 | `PUT /issues/:id` | Owner with editor or admin role | One or more of `title`, `description`, and `category` | `200 { message, foundIssue }` |
 | `POST /issues/:id/vote` | Public | Issue ID | `200 { message, issue }` |
 | `PATCH /issues/:id/status` | Admin | `{ status }` | `200 { message, issue }` |
 | `DELETE /issues/:id` | Editor who owns the issue, or any admin | Issue ID | `200 { message, deleteCount }` |
-| `DELETE /users/:id` | Admin | User ID | `200 { message }` |
+| `GET /admin/issues` | Admin | Optional `search`, `status`, `category`, `sort`, `page`, `limit` | `200 { issues, total, page, limit, totals, categories }` |
+| `GET /admin/issues/:id` | Admin | Issue ID | `200 { issue }` |
+| `PUT /admin/issues/:id` | Admin | One or more of `title`, `description`, `category`, `status` and optional `expectedUpdatedAt` | `200 { issue }` |
+| `GET /admin/users` | Admin | Optional `search`, `role`, `sort`, `page`, `limit` | `200 { users, total, page, limit, totals }` |
+| `DELETE /users/:id` | Admin deleting a viewer or editor | User ID | `200 { message }` |
 
 `newIssue`, `foundIssue`, and `deleteCount` are issue objects. The uppercase `Message` on issue creation and the object returned as `deleteCount` preserve existing client contracts.
 
@@ -35,9 +40,17 @@ interface Issue {
   category: string | null;
   status: Status;
   votes: number;
-  createdBy: number | null;
   createdAt: string;
   updatedAt: string;
+  isOwner?: boolean;
+}
+
+interface IssueActivity {
+  id: number;
+  type: 'created' | 'details_updated' | 'status_changed';
+  fromStatus: Status | null;
+  toStatus: Status | null;
+  createdAt: string;
 }
 
 interface PublicUser {
@@ -67,12 +80,25 @@ Registration requires a nonblank name of up to 100 characters, a valid email of 
 ## Issue validation and business rules
 
 - All IDs are positive PostgreSQL 32-bit integers.
-- Title and description are required for creation, with limits of 50 and 100 characters respectively. Category is optional and can be null. When supplied as text, it must be nonblank and at most 255 characters. Titles and descriptions are trimmed and preserve capitalization. Categories are trimmed and stored in lowercase. Field limits apply after normalization.
-- Provide filters as single query values, for example `GET /issues?category=lighting&status=open`. Filters combine using AND. An empty result returns `getAll: []`.
+- Title and description are required for creation, with limits of 50 and 100 characters respectively. Titles and descriptions are trimmed and preserve capitalization. Category is optional and can be null. New or changed category text must resolve to an option returned by `GET /issue-categories` after trimming and lowercasing. Existing nonstandard category text can be supplied unchanged on an edit and remains filterable.
+- Provide filters as single query values, for example `GET /issues?category=lighting&status=open`. Filters combine using AND. The `uncategorized` filter matches issues with no selected category and issues explicitly assigned that category. Search matches literal case-insensitive substrings in the title and description. Sort values are `newest` (default), `oldest`, and `most_voted`. An empty result returns `getAll: []`.
+- Supply `page` or `limit` to paginate. The first page is 1, the default page size is 5, and the maximum size is 100. Existing requests that omit both parameters return all matches with `limit: null`. The top-level `total` includes all active filters. The `totals` object counts `all`, `open`, `in_progress`, and `closed` across the matching scope before applying the selected status. The `categories` list includes the standard catalogue and stored historical categories.
+- Public issue payloads exclude reporter identity. Public reads with a verified bearer token add the per-caller boolean `isOwner`. `scope=mine` requires a bearer token and returns only that caller's reports. List and detail responses use `Cache-Control: private, no-store` and `Vary: Authorization`. Anonymous votes never include ownership.
+- The issue detail response includes newest-first `activity`. Issue creation, detail changes, and status changes create events in the same transaction as the write. Votes and saves with unchanged fields create no events. Existing issues receive a creation event from their stored creation timestamp. Status transition events include previous and resulting status. Events expose no actor identity.
 - Creation sets `createdBy` from the signed-in user, `status` to `open`, and `votes` to zero. The owner edit accepts only the supported JSON fields. Client-supplied IDs, owner, timestamps, status, and vote totals are rejected on creation and edit.
 - Any issue can receive repeated anonymous votes. Each accepted request adds one vote atomically. Refresh issue details for the current count if requests overlap.
 - Admins can move any issue between `open`, `in_progress`, and `closed`. The creator may become null when a user is deleted. The issue and its votes remain available, and an admin can still moderate or delete it.
-- The admin user deletion API accepts a known user ID. There is no user directory endpoint in the task scope.
+- Admins can delete eligible regular accounts. Every admin account is protected, including the caller. A deleted account can no longer authenticate. Its reports, activity and vote counts remain, with `createdBy` cleared by the database. Permanent report deletion also deletes its activity.
+
+## Admin queries and updates
+
+Admin routes require a verified bearer session and current database admin role. Responses from the `/admin` prefix use `Cache-Control: no-store`.
+
+- The issue list searches title, description, and reporter name. Search is a case-insensitive literal substring, up to 100 characters. Status and category filters combine with the search. Sort values are `newest` (default), `oldest`, and `most_voted`. An ID tie-breaker makes ordering deterministic.
+- Issue rows and details contain the public issue fields plus `createdBy` and `reporterName`, which may be null after account deletion. Issue totals contain `all`, `open`, `in_progress`, and `closed`. The list returns the standard catalogue and stored historical categories.
+- The user directory searches name and email and filters by `viewer`, `editor`, or `admin`. It returns `id`, `fullname`, `email`, `role`, `createdAt`, and `reportCount` for each account. Account totals contain `all`, `viewer`, `editor`, and `admin`. Sort values are `name_asc` (default), `name_desc`, `newest`, and `oldest`.
+- The lists use a one-based page number. Issue lists default to five records per page and user lists to twenty. The maximum limit is 100. The top-level `total` includes all active filters. The `totals` object applies search and category on issues and search on accounts, with the active status or role excluded.
+- The admin edit applies all supplied fields in one database transaction. Pass the exact previously returned `updatedAt` timestamp as `expectedUpdatedAt` to detect stale drafts. A mismatch returns `409` and leaves saved fields unchanged. Public owner editing and the direct admin status endpoint retain their existing contracts. Use the existing issue deletion route for explicit report removal.
 
 ## Error responses
 

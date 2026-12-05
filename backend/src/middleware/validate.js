@@ -39,4 +39,13 @@ const validateSession = async (req, res, next) => {
   next();
 };
 
-module.exports = { getJwtKey, validateSession };
+function optionallyValidateSession(req, res, next) {
+  res.vary("Authorization").set("Cache-Control", "private, no-store");
+  if (req.headers.authorization === undefined && req.query.scope !== "mine") {
+    next();
+    return;
+  }
+  return validateSession(req, res, next);
+}
+
+module.exports = { getJwtKey, optionallyValidateSession, validateSession };
