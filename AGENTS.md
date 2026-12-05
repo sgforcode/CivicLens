@@ -2,7 +2,7 @@
 
 ## Technology Stack
 
-- Frontend: React, Vite, JavaScript and JSX, CSS, React Router
+- Frontend: React, TypeScript, Vite
 - Backend: Node.js, Express.js, plain JavaScript (CommonJS), Sequelize ORM
 - Database: PostgreSQL with pg
 - Testing: Jest and Supertest
@@ -12,7 +12,7 @@
 - Separate frontend and backend directories.
 - Use RESTful API conventions.
 - Separate routes, controllers, and database queries.
-- Use JavaScript and JSX for frontend code and plain JavaScript (.js) with CommonJS for backend code.
+- Use TypeScript for frontend code and plain JavaScript (.js) with CommonJS for backend code.
 - Use Sequelize.
 
 ## Development Rules
@@ -47,7 +47,7 @@ A task is complete when:
 
 - Acceptance criteria are satisfied.
 - Relevant tests pass.
-- JavaScript syntax checks pass for backend changes, and the production build passes for frontend changes.
+- JavaScript syntax checks pass for backend changes, and TypeScript checks pass for frontend changes.
 - No unrelated functionality was changed.
 
 ## Technology Stack and Architectural Constraints
@@ -63,3 +63,4 @@ The CivicLens backend uses Node.js, Express.js, plain JavaScript with CommonJS, 
 - Obtain explicit user approval before introducing major dependencies, changing the technology stack, or making significant architectural changes.
 - Skills and agent instructions must respect these project-specific constraints.
 - Autonomy applies to implementation decisions within the approved architecture, not to replacing the architecture itself.
+-Do not override  
