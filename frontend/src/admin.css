@@ -1,0 +1,307 @@
+.admin-page {
+  display: grid;
+  gap: 28px;
+  min-width: 0;
+}
+
+.admin-heading {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-heading > p:last-child {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.admin-issue-feed {
+  gap: 22px;
+  padding: 28px;
+}
+
+.admin-filters select,
+.admin-filters select:last-child {
+  align-self: start;
+  width: auto;
+  min-height: 41px;
+  max-width: min(100%, 180px);
+}
+
+.admin-page .results-heading h2 { font-size: 20px; }
+
+.admin-table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.admin-table {
+  --table-heading: #F8EEE4;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 14px;
+  margin-block: -14px;
+  color: var(--ink);
+  text-align: left;
+  font-size: 13px;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 14px 10px;
+  overflow-wrap: anywhere;
+}
+
+.admin-table th:first-child,
+.admin-table td:first-child { padding-inline-start: 14px; }
+.admin-table th:last-child,
+.admin-table td:last-child { padding-inline-end: 14px; }
+
+.admin-table thead th {
+  background: var(--table-heading);
+  color: var(--brown);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.admin-table th:first-child { border-radius: 8px 0 0 8px; }
+.admin-table :is(th, td):last-child { border-radius: 0 8px 8px 0; }
+.admin-table tbody th { font-weight: 400; }
+.admin-table tbody th strong { font-size: 14px; font-weight: 600; }
+
+.admin-table small,
+.admin-account-summary small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.admin-table small { margin-top: 4px; }
+.admin-table td:nth-last-child(2) { font-variant-numeric: tabular-nums; }
+.admin-table td[data-role="admin"] { color: #614268; }
+.admin-table tr[data-selected] > * { background: #FCEDE8; }
+
+.admin-issues-table { min-width: 650px; }
+.admin-users-table { min-width: 500px; }
+.admin-issues-table th:nth-child(2) { width: 170px; }
+.admin-issues-table th:nth-child(3) { width: 165px; }
+.admin-table th:nth-last-child(2) { width: 85px; }
+.admin-issues-table th:last-child { width: 109px; }
+.admin-users-table th:nth-child(2) { width: 113px; }
+.admin-users-table th:last-child { width: 120px; }
+.admin-users-table th, .admin-users-table td { padding-block: 12px; }
+
+.admin-row-action,
+.admin-confirm-actions .button {
+  min-height: 41px;
+  padding: 8px 12px;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-table .issue-status { padding: 12px; }
+.admin-page .results-footer .button { min-height: 41px; }
+
+.admin-user-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.admin-user-layout-confirming {
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 340px);
+}
+
+.admin-account-confirmation {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid #DCA698;
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.admin-account-confirmation .eyebrow,
+.admin-account-confirmation .admin-permanent { color: var(--danger); }
+
+.admin-account-confirmation h2 { font-size: 26px; }
+.admin-account-confirmation > p:not(.eyebrow, .admin-permanent) { color: var(--muted); font-size: 14px; }
+.admin-account-confirmation .admin-permanent { font-size: 13px; font-weight: 600; }
+
+.admin-account-summary {
+  display: grid;
+  gap: 6px;
+  padding: 18px;
+  border-radius: 10px;
+  background: #F8EEE4;
+}
+
+.admin-confirm-actions {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+}
+
+.admin-back {
+  justify-self: start;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.admin-back:hover { text-decoration: underline; }
+.admin-issue-form { gap: 24px; padding: 32px; border-radius: var(--radius); }
+
+.admin-field {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px 16px;
+}
+
+.admin-field > :is(input, textarea, select, .field-error, .category-help) { grid-column: 1 / -1; }
+.admin-field > :is(input, textarea, select) { padding: 16px; border-radius: 9px; }
+.admin-field textarea { min-height: 108px; }
+.admin-field .field-hint { font-size: 12px; }
+
+.admin-status-field {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-status-field legend { padding: 0; }
+
+.admin-saved-status {
+  justify-self: end;
+  margin-top: -21px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.admin-status-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-status-option {
+  display: grid;
+  gap: 6px;
+  padding: 15px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.admin-status-option > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-status-option > small { font-size: 11px; }
+.admin-status-option input {
+  width: auto;
+  min-height: auto;
+  margin: 0;
+  accent-color: currentColor;
+}
+
+.admin-status-option:has(:checked) {
+  border-color: var(--tone-border);
+  background: var(--tone-selected);
+  color: var(--ink);
+}
+
+.admin-status-option input:focus-visible { outline: none; }
+.admin-status-option:has(input:focus-visible) {
+  border-color: transparent;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.admin-issue-form .form-actions { padding-top: 0; }
+.admin-reload { justify-self: start; }
+
+.admin-overview,
+.admin-remove { padding: 28px; }
+.admin-overview { background: var(--guide); }
+.admin-remove { gap: 14px; }
+.admin-remove > h2 { font-size: 17px; }
+.admin-remove > p { color: var(--muted); font-size: 13px; }
+
+.admin-overview dl { display: grid; gap: 20px; margin: 0; }
+.admin-overview dl > div { display: grid; gap: 5px; }
+.admin-overview dt { color: var(--brown); font-size: 10px; font-weight: 600; text-transform: uppercase; }
+.admin-overview dd { margin: 0; }
+
+.admin-issue-form .button,
+.admin-overview .button,
+.admin-remove .button { font-size: 13px; }
+
+@media (max-width: 900px) {
+  .admin-user-layout-confirming { grid-template-columns: minmax(0, 1fr); }
+  .admin-user-layout-confirming .admin-account-confirmation { grid-row: 1; }
+}
+
+@media (max-width: 767px) {
+  .admin-issue-feed,
+  .admin-issue-form,
+  .admin-account-confirmation,
+  .admin-overview,
+  .admin-remove { padding: 16px; }
+  .admin-row-action,
+  .admin-filters select,
+  .admin-confirm-actions .button { min-height: 44px; }
+  .admin-issues-table th:nth-child(2),
+  .admin-issues-table th:nth-child(3) { width: 115px; }
+}
+
+@media (max-width: 480px) {
+  .admin-status-options { grid-template-columns: minmax(0, 1fr); }
+}
+
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+}
+
+.admin-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 16px;
+  border-radius: 9px;
+  background: var(--mauve);
+  color: #614268;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.admin-header-layout .main-nav a { white-space: nowrap; }
+.admin-header-layout .main-nav a span { margin-inline-start: 4px; }
+.admin-header-account { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.admin-header-account .account-link { color: var(--muted); font-size: 13px; white-space: nowrap; }
+
+@media (max-width: 1023px) {
+  .admin-header-layout, .admin-brand { gap: 16px; }
+}
+
+@media (max-width: 767px) {
+  .admin-header-layout { gap: 8px 12px; }
+  .admin-header-layout .main-nav { width: 100%; }
+  .admin-brand { gap: 12px; }
+}

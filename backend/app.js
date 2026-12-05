@@ -6,6 +6,7 @@ const issuesRoutes = require("./src/routes/issues.routes");
 const usersRoutes = require("./src/routes/users.routes");
 const adminRoutes = require("./src/routes/admin.routes");
 const errorHandler = require("./src/middleware/errorhandler");
+const { IssueActivity } = require("./src/models/issue_activity_model");
 
 const app = express();
 app.disable('x-powered-by');
@@ -31,6 +32,20 @@ async function start() {
     await db.authenticate();
   } catch {
     console.error('Could not connect to PostgreSQL');
+    process.exitCode = 1;
+    await db.close();
+    return;
+  }
+
+  try {
+    await IssueActivity.findAll({ limit: 0, raw: true });
+  } catch (error) {
+    const code = error.original?.code;
+    if (code === "42P01" || code === "42703") {
+      console.error("Issue activity schema is missing or incomplete. Run npm run migrate from backend/ against the configured database.");
+    } else {
+      console.error("Could not verify the issue activity schema");
+    }
     process.exitCode = 1;
     await db.close();
     return;

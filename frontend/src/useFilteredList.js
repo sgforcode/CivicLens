@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState } from 'react';
+import { api } from './service';
+
+export function useFilteredList(path, { scope, search, token, onFailure }) {
+  const [request, setRequest] = useState({});
+  const [revision, setRevision] = useState(0);
+  const [aggregate, setAggregate] = useState(null);
+  const snapshot = useRef(null);
+  const failure = useRef(onFailure);
+  const currentPath = useRef(path);
+  const previousSearch = useRef(search);
+
+  useEffect(() => { failure.current = onFailure; }, [onFailure]);
+  useEffect(() => { currentPath.current = path; }, [path]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const cached = snapshot.current;
+    const canReuseTotals = cached?.scope === scope && cached.token === token && !cached.invalidated;
+    const endpoint = canReuseTotals ? path + '&includeTotals=false' : path;
+    const delay = previousSearch.current === search ? 0 : 150;
+    previousSearch.current = search;
+    const timer = window.setTimeout(() => {
+      api(endpoint, { token, signal: controller.signal }).then(data => {
+        if (controller.signal.aborted) return;
+        if (data.totals) {
+          const next = { scope, token, totals: data.totals };
+          snapshot.current = next;
+          setAggregate(next);
+        }
+        setRequest({ path, token, revision, data });
+      }).catch(error => {
+        if (controller.signal.aborted) return;
+        const denied = error.status === 401 || error.status === 403;
+        if (denied) {
+          snapshot.current = null;
+          setAggregate(null);
+        }
+        if (failure.current?.(error)) return;
+        setRequest(previous => ({
+          path, token, revision, error,
+          data: !denied && previous.token === token ? previous.data : undefined,
+        }));
+      });
+    }, delay);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [path, scope, search, token, revision]);
+
+  const sameResource = request.token === token && request.path?.split('?')[0] === path.split('?')[0];
+  const previous = sameResource ? request.data : undefined;
+  const loading = request.path !== path || request.token !== token || request.revision !== revision;
+  function refresh({ totals = false } = {}) {
+    if (totals && snapshot.current) snapshot.current = { ...snapshot.current, invalidated: true };
+    setRevision(value => value + 1);
+  }
+
+  return {
+    loading,
+    data: loading ? undefined : request.data,
+    previous,
+    categories: sameResource ? request.data?.categories : undefined,
+    totals: aggregate?.scope === scope && aggregate.token === token ? aggregate.totals : undefined,
+    error: loading ? undefined : request.error,
+    refresh,
+    refreshCurrent(options) {
+      if (currentPath.current === path) refresh(options);
+    },
+    updateCurrent(update) {
+      setRequest(current => current.path === path && current.token === token && current.data
+        ? { ...current, data: update(current.data) } : current);
+    },
+  };
+}

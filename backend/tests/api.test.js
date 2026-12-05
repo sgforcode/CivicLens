@@ -161,6 +161,21 @@ test('B2: a server with an unavailable database fails startup', () => {
   expect(result.stdout).not.toMatch(/listening|running/i);
 });
 
+test('startup identifies a missing issue activity migration before listening', async () => {
+  const olderDatabase = await newDatabase();
+  migrate(olderDatabase, '--to', '20261201000000-enforce-issue-vote-default.js');
+  const startup = spawnSync(process.execPath, ['app.js'], {
+    cwd: backend,
+    env: { ...process.env, TEST_DB_URL: olderDatabase, HOST: '127.0.0.1', PORT: '0' },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  expect(startup.error).toBeUndefined();
+  expect(startup.status).toBe(1);
+  expect(startup.stdout).not.toMatch(/listening/i);
+  expect(startup.stderr).toMatch(/issue activity schema.*npm run migrate/i);
+});
+
 test('B3: invalid IDs, filters, bodies, status, and writable fields return JSON errors', async () => {
   const editorToken = bearer(users[0]);
   const adminToken = bearer(users[2]);

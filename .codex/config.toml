@@ -12,3 +12,9 @@ config_file = "agents/backend.toml"
 [agents.reviewer]
 description = "Code quality and security reviewer"
 config_file = "agents/reviewer.toml"
+
+[mcp_servers.figma]
+url = "https://mcp.figma.com/mcp"
+
+[mcp_servers.figma.tools.use_figma]
+approval_mode = "approve"

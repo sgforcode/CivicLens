@@ -43,10 +43,10 @@ export function SessionProvider({ children }) {
     return true;
   }, []);
 
-  function signIn({ token: nextToken, id, role }) {
+  function signIn({ token: nextToken, id, role, fullname }) {
     currentToken.current = nextToken;
     localStorage.setItem(storageKey, nextToken);
-    setProfile({ token: nextToken, id, role });
+    setProfile({ token: nextToken, id, role, fullname });
     setRestoreError(false);
     setToken(nextToken);
   }
@@ -54,8 +54,8 @@ export function SessionProvider({ children }) {
   useEffect(() => {
     if (!token) return;
     const controller = new AbortController();
-    api('/api/auth/me', { token, signal: controller.signal }).then(({ id, role }) => {
-      if (!controller.signal.aborted) setProfile({ token, id, role });
+    api('/api/auth/me', { token, signal: controller.signal }).then(({ id, role, fullname }) => {
+      if (!controller.signal.aborted) setProfile({ token, id, role, fullname });
     }).catch(error => {
       if (controller.signal.aborted) return;
       if (error.status === 401) signOut(token);

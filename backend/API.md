@@ -2,6 +2,10 @@
 
 Use the Express server origin as the base URL and each path exactly as listed. Send JSON with `Content-Type: application/json` when a route accepts a body. Success and error responses are JSON.
 
+## Database setup
+
+From `backend/`, run `npm run migrate` against the database and environment configured for the API, then start or restart the API. The migration `20261204000000-create-issue-activity.js` adds the history table and backfills a creation event from each existing issue's stored timestamp. The API checks that the activity schema is available before listening.
+
 ## Endpoints
 
 | Method and path | Access | Request | Success |
@@ -12,17 +16,17 @@ Use the Express server origin as the base URL and each path exactly as listed. S
 | `GET /api/auth/me` | Signed-in user | — | `200 { id, role, fullname }` with `Cache-Control: no-store` |
 | `PUT /auth/resetpassword` | Signed-in user | `{ currentPassword, newPassword, email? }` | `200 { message }` |
 | `GET /issue-categories` | Public | — | `200 { categories: string[] }` |
-| `GET /issues` | Public, with optional bearer for ownership | Optional `search`, `status`, `category`, `sort`, `page`, `limit`, `scope=mine` | `200 { message, getAll: Issue[], total, totals, categories, page, limit }` |
+| `GET /issues` | Public, with optional bearer for ownership | Optional `search`, `status`, `category`, `sort`, `page`, `limit`, `scope=mine`, `includeTotals` | `200 { message, getAll: Issue[], total, totals?, categories, page, limit }` |
 | `GET /issues/:id` | Public, with optional bearer for ownership | Issue ID | `200 { message, issue, activity }` |
 | `POST /issues` | Editor or admin | `{ title, description, category? }` | `201 { Message, newIssue }` |
 | `PUT /issues/:id` | Owner with editor or admin role | One or more of `title`, `description`, and `category` | `200 { message, foundIssue }` |
 | `POST /issues/:id/vote` | Public | Issue ID | `200 { message, issue }` |
 | `PATCH /issues/:id/status` | Admin | `{ status }` | `200 { message, issue }` |
 | `DELETE /issues/:id` | Editor who owns the issue, or any admin | Issue ID | `200 { message, deleteCount }` |
-| `GET /admin/issues` | Admin | Optional `search`, `status`, `category`, `sort`, `page`, `limit` | `200 { issues, total, page, limit, totals, categories }` |
+| `GET /admin/issues` | Admin | Optional `search`, `status`, `category`, `sort`, `page`, `limit`, `includeTotals` | `200 { issues, total, page, limit, totals?, categories }` |
 | `GET /admin/issues/:id` | Admin | Issue ID | `200 { issue }` |
 | `PUT /admin/issues/:id` | Admin | One or more of `title`, `description`, `category`, `status` and optional `expectedUpdatedAt` | `200 { issue }` |
-| `GET /admin/users` | Admin | Optional `search`, `role`, `sort`, `page`, `limit` | `200 { users, total, page, limit, totals }` |
+| `GET /admin/users` | Admin | Optional `search`, `role`, `sort`, `page`, `limit`, `includeTotals` | `200 { users, total, page, limit, totals? }` |
 | `DELETE /users/:id` | Admin deleting a viewer or editor | User ID | `200 { message }` |
 
 `newIssue`, `foundIssue`, and `deleteCount` are issue objects. The uppercase `Message` on issue creation and the object returned as `deleteCount` preserve existing client contracts.
@@ -68,6 +72,8 @@ interface ApiError {
 ```
 
 Timestamps are ISO 8601 strings. Use the status code to handle errors and the `message` string for display.
+
+The three list endpoints include grouped `totals` by default. If the client already has totals for the current search and filter scope, send `includeTotals=false` to omit the property and skip the grouped database query. The filtered `total` remains available for pagination. The parameter accepts a single `true` or `false` value.
 
 ## Authentication and accounts
 

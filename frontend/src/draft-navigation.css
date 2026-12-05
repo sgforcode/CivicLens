@@ -1,0 +1,15 @@
+.draft-dialog {
+  width: min(calc(100% - 32px), 520px);
+  max-height: calc(100% - 32px);
+  padding: clamp(20px, 5vw, 40px);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.draft-dialog::backdrop { background: rgb(60 47 40 / 52%); }
+.draft-dialog .eyebrow { color: var(--danger); margin-bottom: 12px; }
+.draft-dialog h2 { margin-bottom: 12px; }
+.draft-dialog #draft-description { color: var(--muted); }
+.draft-dialog .form-actions { justify-content: flex-end; margin-top: 24px; }
