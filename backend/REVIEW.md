@@ -1,30 +1,25 @@
 # CivicLens backend review
 
-## Starting point and dependency order
+## Historical starting point
 
 The initial backend had working JavaScript registration, login, password change, anonymous issue reads, and editor issue writes. The server opened its listener before authenticating to PostgreSQL, and schema changes depended in part on Sequelize synchronization. Two additive migrations existed, but a fresh database had no baseline migration. Authentication loaded users from the database, but login overwrote existing roles. Issue writes accepted fields outside the owner's authority and issue deletion supported owners only.
 
-B1 was pending. B2 through B7 were partially implemented. T1 was pending because there was no automated test runner or suite. The dependency order is B1, B2 and B3, B4 and B5, B6 and B7, then the full T1 pass. B6 and B7 share issue route and controller changes.
+## Current implementation
 
-## Decisions
-
-- Keep the original Node.js, Express.js, CommonJS JavaScript, and Sequelize stack. The root `app.js` exports the Express app, and direct execution waits for a successful PostgreSQL connection before listening. Apply migrations before starting the server.
-- Keep the existing route paths and success response fields for retained endpoints. Use separate endpoints for voting and admin status changes so owner edits cannot change those fields.
+- The backend uses Node.js, Express, CommonJS JavaScript, and Sequelize. The root `app.js` exports the Express app. Direct execution checks PostgreSQL connectivity and the issue activity schema before listening.
+- Existing endpoints retain their response fields. Voting and direct admin status changes have dedicated endpoints. Owner edits are limited to title, description, and category.
 - Treat the current database user and role as authoritative on protected requests. Registration creates viewers, and successful login conditionally promotes viewers while preserving editor and admin roles.
-- Derive issue ownership and defaults on the server. Keep creator references nullable and use the foreign key to clear ownership when a user is deleted.
-- Run API integration checks against disposable databases created for individual tests on a dedicated PostgreSQL instance. This isolates cases without clearing existing database tables.
+- Admin accounts are provisioned outside public registration. The admin directory supports search, role filters, sorting, and pagination. Administrators can delete viewers and editors by ID. The database clears the creator reference and preserves reports, activity, and votes. Every admin account is protected from deletion.
+- Administrators can list and review issues, edit details and status in one transaction, and use the existing issue deletion endpoint. Admin edits can supply the last observed `updatedAt` value to reject stale drafts.
+- Public issue details include activity for creation, detail edits, and status changes. The activity migration backfills creation events using stored issue timestamps. Anonymous repeat voting remains supported, with each vote incremented atomically.
 
-## Scope and handoff notes
-
-- Admin accounts require a provisioning process outside public registration. The admin deletion route accepts a known user ID. The backend task list does not define a users search or list endpoint.
-- Anonymous repeat voting has no per-client cooldown by design.
-- Browser and frontend verification belongs to T2. See [API.md](API.md) for the client contract.
+See [API.md](API.md) for the current client contract.
 
 ## Dependency audit
 
-The runtime npm audit flags Sequelize's transitive `uuid` dependency for [GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq). The advisory applies to specific UUID v3, v5, and v6 calls that supply a buffer. The installed Sequelize runtime uses UUID v1 and v4. The audit's automatic remediation would downgrade Sequelize across major versions. Track the upstream dependency update and reassess when it is available.
+The original runtime npm audit flagged Sequelize's transitive `uuid` dependency for [GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq). The review identified UUID v1 and v4 usage in the installed Sequelize runtime and recorded that the suggested automatic remediation would downgrade Sequelize across major versions.
 
-The full audit reported 24 moderate package findings and no high or critical findings. The additional advisory families are `glob` and `minimatch` in CLI and test tooling. Keep development dependencies out of the runtime deployment and track patched upstream versions.
+That full audit reported 24 moderate findings and zero high or critical findings. It also identified `glob` and `minimatch` advisories in CLI and test tooling. These counts are historical.
 
 ## Operational verification
 
@@ -38,4 +33,4 @@ From `backend/`, install dependencies, set the database and JWT environment, the
 
 The backend review checked the complete request path through middleware, controllers, Sequelize, and PostgreSQL. It verified role and ownership enforcement, bounded input validation, sanitized error responses, transactional migration and vote backfill, nullable creator integrity, and atomic votes. The API contract documents the legacy response field names and authorization status codes.
 
-The upgrade was verified on isolated fixtures representing empty and legacy databases. Deployment to an existing environment still requires applying the migrations against the intended database. Browser verification remains in T2.
+The upgrade was verified on isolated fixtures representing empty and legacy databases. The development migration reconciliation and subsequent browser verification are recorded in [tasks.md](../tasks.md).
