@@ -530,6 +530,23 @@ test('public and admin lists can reuse a previous grouped summary without requer
   }
 });
 
+test('closed issues reject direct votes without changing the count and accept votes after reopening', async () => {
+  const issue = await Issue.create({ ...draft, votes: 3 });
+  const path = '/issues/' + issue.id;
+  const admin = bearer(users[2]);
+  for (const status of ['open', 'in_progress']) {
+    await api.patch(path + '/status').set('Authorization', admin).send({ status: 'closed' }).expect(200);
+    const before = (await issue.reload()).get();
+    await Promise.all(Array.from({ length: 3 }, () => api.post(path + '/vote').expect(409, {
+      message: 'Voting is closed for resolved issues.',
+    })));
+    expect((await issue.reload()).get()).toEqual(before);
+    await api.patch(path + '/status').set('Authorization', admin).send({ status }).expect(200);
+    const vote = await api.post(path + '/vote').expect(200);
+    expect(vote.body.issue).toMatchObject({ status, votes: before.votes + 1 });
+  }
+});
+
 test('P1: activity records only committed changes, survives account deletion and is removed with the issue', async () => {
   const owner = bearer(users[0]);
   const administrator = bearer(users[2]);
@@ -549,8 +566,8 @@ test('P1: activity records only committed changes, survives account deletion and
     failure.mockRestore();
   }
   expect(await Issue.findByPk(id)).toMatchObject({ title: 'Updated title', status: 'in_progress' });
-  await api.put(adminPath).set('Authorization', administrator).send({ title: 'Repaired light', status: 'closed' }).expect(200);
   await api.post(publicPath + '/vote').expect(200);
+  await api.put(adminPath).set('Authorization', administrator).send({ title: 'Repaired light', status: 'closed' }).expect(200);
   await api.delete('/users/' + users[0].id).set('Authorization', administrator).expect(200);
   const result = await api.get(publicPath).expect(200);
   expect(result.body.issue).toMatchObject({ title: 'Repaired light', status: 'closed', votes: 1 });

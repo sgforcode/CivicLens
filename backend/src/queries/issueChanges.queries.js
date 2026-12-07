@@ -53,14 +53,20 @@ function editIssueWithActivity(id, changes, owner) {
 }
 
 async function incrementIssueVotes(id) {
-  // PostgreSQL computes the version from the row it updates, including after a lock wait.
-  const [, [issue]] = await Issue.update({
-    votes: Sequelize.literal('"votes" + 1'),
-    updatedAt: Sequelize.literal(
-      "GREATEST(date_trunc('milliseconds', \"updatedAt\") + INTERVAL '1 millisecond', date_trunc('milliseconds', clock_timestamp()))",
-    ),
-  }, { where: { id }, silent: true, returning: true });
-  return issue;
+  return db.transaction(async transaction => {
+    // Use the same row lock as moderation so checking status and voting are serialized.
+    const issue = await Issue.findByPk(id, { lock: transaction.LOCK.UPDATE, transaction });
+    if (!issue) return { missing: true };
+    if (issue.status === "closed") return { closed: true };
+
+    const [, [updated]] = await Issue.update({
+      votes: Sequelize.literal('"votes" + 1'),
+      updatedAt: Sequelize.literal(
+        "GREATEST(date_trunc('milliseconds', \"updatedAt\") + INTERVAL '1 millisecond', date_trunc('milliseconds', clock_timestamp()))",
+      ),
+    }, { where: { id }, silent: true, returning: true, transaction });
+    return { issue: updated };
+  });
 }
 
 module.exports = { createIssueWithActivity, editIssueWithActivity, incrementIssueVotes, saveIssueChanges };

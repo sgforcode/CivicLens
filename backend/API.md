@@ -20,7 +20,7 @@ From `backend/`, run `npm run migrate` against the database and environment conf
 | `GET /issues/:id` | Public, with optional bearer for ownership | Issue ID | `200 { message, issue, activity }` |
 | `POST /issues` | Editor or admin | `{ title, description, category? }` | `201 { Message, newIssue }` |
 | `PUT /issues/:id` | Owner with editor or admin role | One or more of `title`, `description`, and `category` | `200 { message, foundIssue }` |
-| `POST /issues/:id/vote` | Public | Issue ID | `200 { message, issue }` |
+| `POST /issues/:id/vote` | Public, open or in-progress issue | Issue ID | `200 { message, issue }` |
 | `PATCH /issues/:id/status` | Admin | `{ status }` | `200 { message, issue }` |
 | `DELETE /issues/:id` | Editor who owns the issue, or any admin | Issue ID | `200 { message, deleteCount }` |
 | `GET /admin/issues` | Admin | Optional `search`, `status`, `category`, `sort`, `page`, `limit`, `includeTotals` | `200 { issues, total, page, limit, totals?, categories }` |
@@ -92,7 +92,7 @@ Registration requires a nonblank name of up to 100 characters, a valid email of 
 - Public issue payloads exclude reporter identity. Public reads with a verified bearer token add the per-caller boolean `isOwner`. `scope=mine` requires a bearer token and returns only that caller's reports. List and detail responses use `Cache-Control: private, no-store` and `Vary: Authorization`. Anonymous votes never include ownership.
 - The issue detail response includes newest-first `activity`. Issue creation, detail changes, and status changes create events in the same transaction as the write. Votes and saves with unchanged fields create no events. Existing issues receive a creation event from their stored creation timestamp. Status transition events include previous and resulting status. Events expose no actor identity.
 - Creation sets `createdBy` from the signed-in user, `status` to `open`, and `votes` to zero. The owner edit accepts only the supported JSON fields. Client-supplied IDs, owner, timestamps, status, and vote totals are rejected on creation and edit.
-- Any issue can receive repeated anonymous votes. Each accepted request adds one vote atomically. Refresh issue details for the current count if requests overlap.
+- Open and in-progress issues can receive repeated anonymous votes. Each accepted request adds one vote atomically. Closed issues return `409` and retain their vote count. Reopening an issue restores voting.
 - Admins can move any issue between `open`, `in_progress`, and `closed`. The creator may become null when a user is deleted. The issue and its votes remain available, and an admin can still moderate or delete it.
 - Admins can delete eligible regular accounts. Every admin account is protected, including the caller. A deleted account can no longer authenticate. Its reports, activity and vote counts remain, with `createdBy` cleared by the database. Permanent report deletion also deletes its activity.
 
@@ -114,7 +114,7 @@ Admin routes require a verified bearer session and current database admin role. 
 | `401` | Protected request has a missing, malformed, invalid, or expired token, or the account no longer exists. The response includes `WWW-Authenticate: Bearer`. |
 | `403` | The signed-in account lacks permission, or login credentials are incorrect. |
 | `404` | Issue, user, or route not found. |
-| `409` | Registration email already exists, or a conflicting write changed a record or related record during the request. Refresh current state before retrying. |
+| `409` | Registration email already exists, an issue is closed for voting, or a conflicting write changed a record or related record during the request. Refresh current state before retrying. |
 | `413` | Request body exceeds the 100 KB JSON limit. |
 | `415` | The JSON request encoding or character set is unsupported. |
 | `500` | Unexpected server error. The response contains a generic message. |

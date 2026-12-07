@@ -17,6 +17,7 @@ function failureMessage(error) {
 
 function useAdminSession() {
   const { session, signOut, retrySession } = useSession();
+  const showNotice = useNotice();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -24,6 +25,7 @@ function useAdminSession() {
     if (error.status === 403) retrySession();
     if (error.status !== 401) return false;
     if (signOut(session.token)) {
+      showNotice('Your session ended. Sign in to continue.', 'warning', { afterSignOut: true });
       navigate('/sign-in', {
         replace: true,
         state: { from: location.pathname + location.search, expired: true },
@@ -238,7 +240,8 @@ function AdminIssueRequest({ id, confirming }) {
   const path = validId(id) ? `/admin/issues/${id}` : null;
   const request = useAdminRequest(path, session, handleExpired);
   const [saved, setSaved] = useState(null);
-  const [pending, setPending] = useState(false);
+  const [action, setAction] = useState(null);
+  const pending = action !== null;
   const [conflict, setConflict] = useState(false);
   const [error, setError] = useState('');
   const inFlight = useRef(false);
@@ -250,7 +253,7 @@ function AdminIssueRequest({ id, confirming }) {
   async function save(changes) {
     if (inFlight.current) return null;
     inFlight.current = true;
-    setPending(true);
+    setAction('save');
     setError('');
     try {
       const { issue: updated } = await api(path, { method: 'PUT', token: session.token, body: changes });
@@ -267,14 +270,14 @@ function AdminIssueRequest({ id, confirming }) {
       return null;
     } finally {
       inFlight.current = false;
-      setPending(false);
+      setAction(null);
     }
   }
 
   async function loadLatest() {
     if (inFlight.current) return;
     inFlight.current = true;
-    setPending(true);
+    setAction('refresh');
     try {
       const { issue: latest } = await api(path, { token: session.token });
       setSaved(latest);
@@ -286,14 +289,14 @@ function AdminIssueRequest({ id, confirming }) {
       return null;
     } finally {
       inFlight.current = false;
-      setPending(false);
+      setAction(null);
     }
   }
 
   async function removeIssue() {
     if (inFlight.current) return;
     inFlight.current = true;
-    setPending(true);
+    setAction('delete');
     setError('');
     try {
       await api(`/issues/${id}`, { method: 'DELETE', token: session.token });
@@ -303,7 +306,7 @@ function AdminIssueRequest({ id, confirming }) {
       if (!handleExpired(failure)) setError(failureMessage(failure));
     } finally {
       inFlight.current = false;
-      setPending(false);
+      setAction(null);
     }
   }
 
@@ -322,5 +325,5 @@ function AdminIssueRequest({ id, confirming }) {
   }
   return confirming
     ? <AdminIssueConfirmation issue={issue} editLink={editLink} onDelete={removeIssue} pending={pending} error={error} />
-    : <AdminIssueForm issue={issue} queueLink={queueLink} deleteLink={deleteLink} onSave={save} onLoadLatest={loadLatest} pending={pending} conflict={conflict} error={error} />;
+    : <AdminIssueForm issue={issue} queueLink={queueLink} deleteLink={deleteLink} onSave={save} onLoadLatest={loadLatest} pending={pending} saving={action === 'save'} conflict={conflict} error={error} />;
 }

@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, useNotice, useSession } from './service';
 import { useUnsavedChanges } from './useUnsavedChanges';
 import { issueDisplayId } from './issueDisplay';
 import { IssueCategorySelect } from './IssueCategorySelect';
+import { countCharacters, issueTextLimits, IssueTextInput } from './IssueTextInput';
 import { MetricCards } from './MetricCards';
 import { useFilteredList } from './useFilteredList';
+import { SaveButton } from './SaveButton';
+import { watchIssueUpdates } from './watchIssueUpdates';
 
 const statuses = { open: 'Open', in_progress: 'In progress', closed: 'Closed' };
 const emptyIssue = { title: '', description: '', category: '' };
 const number = new Intl.NumberFormat();
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' });
+const closedVoteMessage = 'Voting is closed for resolved issues.';
 
 function validId(id) {
   return /^[1-9]\d*$/.test(id || '') && Number(id) <= 2147483647;
@@ -21,17 +25,13 @@ function message(error) {
   return error.status ? error.message : 'Could not reach CivicLens. Check your connection and try again.';
 }
 
-function length(value) {
-  return Array.from(value).length;
-}
-
 function normalizeIssueField(field, value) {
   const trimmed = value.trim();
   return field === 'category' ? trimmed.toLowerCase() || null : trimmed;
 }
 
 function normalizedLength(field, value) {
-  return length(normalizeIssueField(field, value) ?? '');
+  return countCharacters(normalizeIssueField(field, value) ?? '');
 }
 
 function Feedback({ children, error = false }) {
@@ -71,9 +71,11 @@ function Vote({ issue, onVote, compact = false, hideCount = false }) {
   const [error, setError] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const inFlight = useRef(false);
+  const tooltipId = useId();
+  const closed = issue.status === 'closed';
 
   async function vote() {
-    if (inFlight.current) return;
+    if (closed || inFlight.current) return;
     inFlight.current = true;
     setPending(true);
     setError('');
@@ -83,7 +85,12 @@ function Vote({ issue, onVote, compact = false, hideCount = false }) {
       onVote(result.issue);
       setAnnouncement(`Vote recorded. ${number.format(result.issue.votes)} total votes.`);
     } catch (failure) {
-      setError(message(failure));
+      if (failure.status === 409) {
+        onVote({ id: issue.id, status: 'closed', votes: issue.votes });
+        setAnnouncement(closedVoteMessage);
+      } else {
+        setError(message(failure));
+      }
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -93,10 +100,13 @@ function Vote({ issue, onVote, compact = false, hideCount = false }) {
   return (
     <div className={compact ? "vote-control vote-compact" : "vote-control"}>
       {!compact && !hideCount && <span className="vote-count" aria-label={`${issue.votes} ${issue.votes === 1 ? 'vote' : 'votes'}`}>{number.format(issue.votes)}</span>}
-      <button type="button" className="button button-secondary vote-button" onClick={vote} disabled={pending} aria-label={pending ? `Recording vote for ${issue.title}` : `Vote for ${issue.title}, ${number.format(issue.votes)} votes`}>
-        {compact && <strong aria-hidden="true">↑ {number.format(issue.votes)}</strong>}
-        {!compact && <span aria-hidden="true">↑</span>} {pending ? 'Voting…' : compact ? 'Vote' : 'Vote for this issue'}
-      </button>
+      <span className="vote-button-wrap" tabIndex={closed ? 0 : undefined} aria-describedby={closed ? tooltipId : undefined}>
+        <button type="button" className="button button-secondary vote-button" onClick={vote} disabled={pending || closed} data-closed={closed || undefined} aria-label={pending ? `Recording vote for ${issue.title}` : `Vote for ${issue.title}, ${number.format(issue.votes)} votes`}>
+          {compact && <strong aria-hidden="true">↑ {number.format(issue.votes)}</strong>}
+          {!compact && <span aria-hidden="true">↑</span>} {pending ? 'Voting…' : compact ? 'Vote' : 'Vote for this issue'}
+        </button>
+        {closed && <span className="vote-tooltip" id={tooltipId} role="tooltip">{closedVoteMessage}</span>}
+      </span>
       <span className="sr-only" role="status">{announcement}</span>
       {error && <Feedback error>{error}</Feedback>}
     </div>
@@ -155,7 +165,7 @@ export function Browse({ mine = false }) {
   const token = mine ? session?.token : undefined;
   const protectedFailure = useProtectedFailure();
   const scope = new URLSearchParams({ category: query.get('category') || '', search: term, mine }).toString();
-  const request = useFilteredList(path, { scope, search: term, token, onFailure: token ? protectedFailure : undefined });
+  const request = useFilteredList(path, { scope, search: term, token, onFailure: token ? protectedFailure : undefined, live: true });
   const { loading, data, error } = request;
   const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
 
@@ -180,7 +190,9 @@ export function Browse({ mine = false }) {
   function updateVote(updated) {
     request.updateCurrent(current => ({
       ...current,
-      getAll: current.getAll.map(issue => issue.id === updated.id ? { ...issue, votes: Math.max(issue.votes, updated.votes) } : issue),
+      getAll: current.getAll.map(issue => issue.id === updated.id
+        ? { ...issue, status: updated.status === 'closed' ? 'closed' : issue.status, votes: Math.max(issue.votes, updated.votes) }
+        : issue),
     }));
     if (sort === 'most_voted') request.refreshCurrent({ totals: false });
   }
@@ -265,7 +277,7 @@ export function Browse({ mine = false }) {
   );
 }
 
-function useIssue(id) {
+function useIssue(id, live = false) {
   const { session, signOut } = useSession();
   const token = session?.token;
   const [request, setRequest] = useState({});
@@ -273,24 +285,42 @@ function useIssue(id) {
   useEffect(() => {
     if (!validId(id)) return undefined;
     const controller = new AbortController();
-    api(`/issues/${id}`, { signal: controller.signal, token }).then(({ issue, activity }) => {
-      if (!controller.signal.aborted) setRequest({ id, retry, token, issue, activity });
-    }).catch(error => {
-      if (controller.signal.aborted) return;
-      if (error.status === 401 && token) {
-        signOut(token);
-        return;
+    let loading = false;
+    async function load(background = false) {
+      if (loading) return;
+      loading = true;
+      try {
+        const { issue, activity } = await api(`/issues/${id}`, { signal: controller.signal, token });
+        if (controller.signal.aborted) return;
+        setRequest(current => ({
+          id, retry, token, activity,
+          issue: background && current.issue
+            ? { ...issue, votes: Math.max(current.issue.votes, issue.votes) } : issue,
+        }));
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        if (error.status === 401 && token) {
+          signOut(token);
+          return;
+        }
+        if (!background || error.status === 404) setRequest({ id, retry, token, error });
+      } finally {
+        loading = false;
       }
-      setRequest({ id, retry, token, error });
-    });
-    return () => controller.abort();
-  }, [id, retry, token, signOut]);
+    }
+    load();
+    const stopWatching = live && watchIssueUpdates(() => load(true));
+    return () => {
+      if (stopWatching) stopWatching();
+      controller.abort();
+    };
+  }, [id, retry, token, signOut, live]);
   if (!validId(id)) return { missing: true };
   return {
     ...(request.id === id && request.retry === retry && request.token === token ? request : { loading: true }),
     reload: () => setRetry(value => value + 1),
     update: issue => setRequest(current => current.id === id && current.token === token && current.issue
-      ? { ...current, issue: { ...current.issue, votes: Math.max(current.issue.votes, issue.votes) } }
+      ? { ...current, issue: { ...current.issue, status: issue.status === 'closed' ? 'closed' : current.issue.status, votes: Math.max(current.issue.votes, issue.votes) } }
       : current),
   };
 }
@@ -308,11 +338,13 @@ function IssueUnavailable({ result }) {
 
 function useProtectedFailure() {
   const { session, signOut } = useSession();
+  const showNotice = useNotice();
   const navigate = useNavigate();
   const location = useLocation();
   return error => {
     if (error.status !== 401) return false;
     if (signOut(session?.token)) {
+      showNotice('Your session ended. Sign in to continue.', 'warning', { afterSignOut: true });
       navigate('/sign-in', { replace: true, state: { from: location.pathname + location.search, expired: true } });
     }
     return true;
@@ -348,7 +380,7 @@ export function Detail({ confirming = false }) {
   const navigate = useNavigate();
   const setNotice = useNotice();
   const protectedFailure = useProtectedFailure();
-  const result = useIssue(id);
+  const result = useIssue(id, !confirming);
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -421,7 +453,7 @@ export function Detail({ confirming = false }) {
           <section className="detail-panel vote-panel">
             <h2 className="eyebrow">Community support</h2>
             <strong className="support-total">{number.format(issue.votes)} {issue.votes === 1 ? 'vote' : 'votes'}</strong>
-            <p>Does this affect you too? Add your vote to help make it visible.</p>
+            {issue.status !== 'closed' && <p>Does this affect you too? Add your vote to help make it visible.</p>}
             <Vote issue={issue} onVote={result.update} hideCount />
           </section>
           {editable && <section className="detail-panel owner-actions">
@@ -454,10 +486,6 @@ function AccountFields({ register }) {
   const setNotice = useNotice();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from || location.state?.returnTo;
-  const communityReturn = typeof from === 'string' && /^\/issues(?:\/|\?|$)/.test(from) && !from.includes('\\') ? from : null;
-  const adminReturn = typeof from === 'string' && /^\/admin(?:\/issues(?:\/[1-9]\d*(?:\/delete)?)?|\/users)?(?:\?.*)?$/.test(from) && !from.includes('\\') ? from : null;
-  const returnTo = communityReturn || adminReturn;
   const [showPassword, setShowPassword] = useState(false);
   const [fullname, setFullname] = useState('');
   const [email, setEmail] = useState(location.state?.email || '');
@@ -471,7 +499,7 @@ function AccountFields({ register }) {
     event.preventDefault();
     if (inFlight.current) return;
     const nextErrors = {};
-    if (register && (!fullname.trim() || length(fullname.trim()) > 100)) nextErrors.fullname = 'Enter a name of up to 100 characters.';
+    if (register && (!fullname.trim() || countCharacters(fullname.trim()) > 100)) nextErrors.fullname = 'Enter a name of up to 100 characters.';
     if (email.length > 100 || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email.trim())) nextErrors.email = 'Enter a valid email address.';
     if (!password) nextErrors.password = 'Enter your password.';
     else if (register && (password.length < 8 || new TextEncoder().encode(password).length > 72)) nextErrors.password = 'Use at least 8 characters and no more than 72 bytes.';
@@ -488,10 +516,11 @@ function AccountFields({ register }) {
       const result = await api(register ? '/auth/register' : '/auth/login', { method: 'POST', body });
       if (register) {
         setNotice('Account created. Sign in to report issues.');
-        navigate('/sign-in', { replace: true, state: { from: returnTo, email: email.trim() } });
+        navigate('/sign-in', { replace: true, state: { email: email.trim() } });
       } else {
+        setNotice(null);
         signIn(result);
-        navigate(result.role === 'admin' ? adminReturn || communityReturn || '/admin/issues' : communityReturn || '/issues', { replace: true });
+        navigate(result.role === 'admin' ? '/admin/issues' : '/issues', { replace: true });
       }
     } catch (error) {
       setFailure(message(error));
@@ -512,7 +541,6 @@ function AccountFields({ register }) {
       </aside>
       <section className="auth-panel">
         <PageHeading eyebrow={register ? 'Join your community' : 'Welcome back'} title={register ? 'Create an account' : 'Sign in to CivicLens'} intro={register ? 'Make your first report and help create a better place to live.' : 'Sign in to report issues and manage your contributions.'} />
-        {location.state?.expired && <Feedback>Your session ended. Sign in to continue.</Feedback>}
         {failure && <Feedback error>{failure}</Feedback>}
         <form className="form-stack" noValidate onSubmit={submit}>
           {register && (
@@ -531,7 +559,7 @@ function AccountFields({ register }) {
           </Field>
           <div className="form-actions">
             <button className="button" type="submit" disabled={pending}>{pending ? (register ? 'Creating account…' : 'Signing in…') : (register ? 'Create account' : 'Sign in')}</button>
-            <Link to={register ? '/sign-in' : '/register'} state={{ from: returnTo }}>{register ? 'Already have an account? Sign in →' : 'New to CivicLens? Create an account →'}</Link>
+            <Link to={register ? '/sign-in' : '/register'}>{register ? 'Already have an account? Sign in →' : 'New to CivicLens? Create an account →'}</Link>
           </div>
         </form>
         <section className="auth-guest"><h2>Just looking around?</h2><p>You can <Link to="/issues">browse community issues</Link> and vote without an account.</p></section>
@@ -600,8 +628,8 @@ function IssueFields({ issue }) {
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
   const fields = [
-    { name: 'title', label: 'Title', limit: 50, required: true },
-    { name: 'description', label: 'Description', limit: 100, required: true },
+    { name: 'title', label: 'Title', limit: issueTextLimits.title, required: true },
+    { name: 'description', label: 'Description', limit: issueTextLimits.description, required: true },
     { name: 'category', label: 'Category', limit: 255, required: false },
   ];
 
@@ -662,8 +690,7 @@ function IssueFields({ issue }) {
         <form className="form-stack report-form" noValidate onSubmit={submit}>
           {failure && <Feedback error>{failure}</Feedback>}
           {fields.map(({ name, label, limit, required }) => {
-            const Input = name === 'description' ? 'textarea' : 'input';
-            const hint = required ? `${number.format(normalizedLength(name, values[name]))} / ${number.format(limit)}` : undefined;
+            const hint = required ? `${number.format(countCharacters(values[name]))} / ${number.format(limit)}` : undefined;
             return (
               <Field key={name} label={required ? label : `${label} (optional)`} name={name} hint={hint} error={errors[name]}>
                 {name === 'category' ? (
@@ -671,14 +698,14 @@ function IssueFields({ issue }) {
                     onChange={event => setValues(current => ({ ...current, category: event.target.value }))}
                     aria-invalid={Boolean(errors[name])} aria-describedby={describe(name, false, errors[name])} />
                 ) : (
-                  <Input id={name} name={name} placeholder={name === 'title' ? 'Give the issue a short, clear title' : 'Describe the issue and where to find it'} required={required} readOnly={pending} rows={name === 'description' ? 4 : undefined} value={values[name]} onChange={event => setValues(current => ({ ...current, [name]: event.target.value }))} aria-invalid={Boolean(errors[name])} aria-describedby={[describe(name, Boolean(hint), errors[name]), name === 'title' && 'title-guidance'].filter(Boolean).join(' ')} />
+                  <IssueTextInput id={name} name={name} placeholder={name === 'title' ? 'Give the issue a short, clear title' : 'Describe the issue and where to find it'} required={required} readOnly={pending} rows={name === 'description' ? 4 : undefined} value={values[name]} onValueChange={value => setValues(current => ({ ...current, [name]: value }))} aria-invalid={Boolean(errors[name])} aria-describedby={[describe(name, Boolean(hint), errors[name]), name === 'title' && 'title-guidance'].filter(Boolean).join(' ')} />
                 )}
                 {name === 'title' && <span className="field-hint title-guidance" id="title-guidance">Be specific: name the place and what is wrong.</span>}
               </Field>
             );
           })}
           <div className="form-actions">
-            <button className="button" type="submit" disabled={pending || Boolean(issue && !dirty)}>{pending ? 'Saving…' : (issue ? 'Save changes' : 'Report issue')}</button>
+            <SaveButton saving={pending}>{issue ? 'Save changes' : 'Report issue'}</SaveButton>
             <Link className="button button-secondary" to={back}>Cancel</Link>
           </div>
           <p className="form-privacy">No personal information, please. Report details are visible to everyone.</p>

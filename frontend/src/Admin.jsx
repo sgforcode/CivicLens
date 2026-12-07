@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { issueDisplayId } from './issueDisplay';
 import { IssueCategorySelect } from './IssueCategorySelect';
+import { countCharacters, issueTextLimits, IssueTextInput } from './IssueTextInput';
 import { MetricCards } from './MetricCards';
+import { SaveButton } from './SaveButton';
 import './admin.css';
 
 const statusLabels = { open: 'Open', in_progress: 'In progress', closed: 'Closed' };
@@ -245,14 +247,14 @@ function normalizeEdit(field, value) {
   return field === 'title' || field === 'description' ? value.trim() : value;
 }
 
-export function AdminIssueForm({ issue, queueLink, deleteLink, onSave, onLoadLatest, pending, conflict, error }) {
+export function AdminIssueForm({ issue, queueLink, deleteLink, onSave, onLoadLatest, pending, saving, conflict, error }) {
   const [original, setOriginal] = useState(() => fieldsFromIssue(issue));
   const [values, setValues] = useState(original);
   const [invalid, setInvalid] = useState({});
   const [overlaps, setOverlaps] = useState([]);
   const edited = Object.keys(original).filter(field => normalizeEdit(field, values[field]) !== normalizeEdit(field, original[field]));
   const allowNavigation = useUnsavedChanges(edited.length > 0);
-  const lengths = Object.fromEntries(Object.entries(values).map(([field, value]) => [field, Array.from(value.trim()).length]));
+  const lengths = Object.fromEntries(Object.entries(values).map(([field, value]) => [field, countCharacters(value.trim())]));
 
   function update(field, value) {
     setValues(current => ({ ...current, [field]: value }));
@@ -278,8 +280,8 @@ export function AdminIssueForm({ issue, queueLink, deleteLink, onSave, onLoadLat
     event.preventDefault();
     if (pending || conflict || overlaps.length || !edited.length) return;
     const errors = {};
-    if (!lengths.title || lengths.title > 50 || values.title.includes('\0')) errors.title = 'Enter a title of 1 to 50 characters.';
-    if (!lengths.description || lengths.description > 100 || values.description.includes('\0')) errors.description = 'Enter a description of 1 to 100 characters.';
+    if (!lengths.title || lengths.title > issueTextLimits.title || values.title.includes('\0')) errors.title = 'Enter a title of 1 to 50 characters.';
+    if (!lengths.description || lengths.description > issueTextLimits.description || values.description.includes('\0')) errors.description = 'Enter a description of 1 to 100 characters.';
     if (lengths.category > 255 || values.category.includes('\0')) errors.category = 'Enter a category of at most 255 characters.';
     setInvalid(errors);
     const first = Object.keys(errors)[0];
@@ -312,22 +314,21 @@ export function AdminIssueForm({ issue, queueLink, deleteLink, onSave, onLoadLat
       <div className="detail-columns">
         <form className="form-stack admin-issue-form" noValidate onSubmit={submit}>
           {[
-            { name: 'title', label: 'Title', limit: 50 },
-            { name: 'description', label: 'Description', limit: 100 },
+            { name: 'title', label: 'Title', limit: issueTextLimits.title },
+            { name: 'description', label: 'Description', limit: issueTextLimits.description },
             { name: 'category', label: 'Category (optional)' },
           ].map(({ name, label, limit }) => {
-            const Input = name === 'description' ? 'textarea' : 'input';
             const hintId = limit && `admin-${name}-count`;
             const errorId = invalid[name] && `admin-${name}-error`;
             return (
               <div className="field admin-field" key={name}>
                 <label className="field-label" htmlFor={`admin-${name}`}>{label}</label>
-                {limit && <span className="field-hint" id={hintId}>{lengths[name]} / {limit}</span>}
+                {limit && <span className="field-hint" id={hintId}>{countCharacters(values[name])} / {limit}</span>}
                 {name === 'category' ? (
                   <IssueCategorySelect id={`admin-${name}`} name={name} value={values[name]} original={original.category} disabled={pending}
                     onChange={event => update(name, event.target.value)} aria-invalid={Boolean(errorId)} aria-describedby={errorId || undefined} />
                 ) : (
-                  <Input id={`admin-${name}`} name={name} rows={name === 'description' ? 4 : undefined} value={values[name]} onChange={event => update(name, event.target.value)} required={Boolean(limit)} readOnly={pending} aria-invalid={Boolean(errorId)} aria-describedby={[hintId, errorId].filter(Boolean).join(' ') || undefined} />
+                  <IssueTextInput id={`admin-${name}`} name={name} rows={name === 'description' ? 4 : undefined} value={values[name]} onValueChange={value => update(name, value)} required={Boolean(limit)} readOnly={pending} aria-invalid={Boolean(errorId)} aria-describedby={[hintId, errorId].filter(Boolean).join(' ') || undefined} />
                 )}
                 {errorId && <span id={errorId} className="field-error">{invalid[name]}</span>}
               </div>
@@ -361,7 +362,7 @@ export function AdminIssueForm({ issue, queueLink, deleteLink, onSave, onLoadLat
             </section>
           )}
           <div className="form-actions">
-            <button className="button" type="submit" disabled={pending || conflict || Boolean(overlaps.length) || !edited.length}>{pending ? 'Working…' : 'Save changes'}</button>
+            <SaveButton saving={saving} blocked={pending || conflict || Boolean(overlaps.length)}>Save changes</SaveButton>
             <Link className="button button-secondary" to={queueLink}>Cancel</Link>
           </div>
         </form>

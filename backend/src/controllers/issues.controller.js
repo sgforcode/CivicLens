@@ -57,9 +57,13 @@ const updateIssue = async (req, res) => {
 };
 
 const voteForIssue = async (req, res) => {
-  const issue = await incrementIssueVotes(Number(req.params.id));
-  if (!issue) {
+  const { issue, missing, closed } = await incrementIssueVotes(Number(req.params.id));
+  if (missing) {
     res.status(404).json({ message: "Issue not found" });
+    return;
+  }
+  if (closed) {
+    res.status(409).json({ message: "Voting is closed for resolved issues." });
     return;
   }
 

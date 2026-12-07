@@ -1,5 +1,5 @@
 import { useDraftNavigation } from './useUnsavedChanges';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AdminAccountsRoute, AdminIssueRoute, AdminQueueRoute } from './AdminRoutes';
 import { AuthForm, Browse, Detail, IssueForm, NotFound } from './pages';
@@ -71,10 +71,17 @@ function AdminHeader({ fullname, onSignOut }) {
 
 export default function App() {
   const [notice, setNotice] = useState(null);
-  function showNotice(message, tone = 'success') {
-    setNotice({ message, tone });
-  }
   const { session, checking, signOut } = useSession();
+  const noticeToken = session?.token ?? null;
+  const currentNoticeToken = useRef(noticeToken);
+  useLayoutEffect(() => {
+    currentNoticeToken.current = noticeToken;
+  }, [noticeToken]);
+
+  function showNotice(message, tone = 'success', { afterSignOut = false } = {}) {
+    if (currentNoticeToken.current !== noticeToken) return;
+    setNotice(message ? { message, tone, token: afterSignOut ? null : noticeToken } : null);
+  }
   const navigate = useNavigate();
   const { pathname, state } = useLocation();
   const authPage = pathname === '/sign-in' || pathname === '/register';
@@ -96,7 +103,7 @@ export default function App() {
     confirmAction(() => {
       signOut();
       navigate('/issues');
-      showNotice('You’re signed out.');
+      showNotice('You’re signed out.', 'success', { afterSignOut: true });
     });
   }
 
@@ -129,7 +136,7 @@ export default function App() {
       </header>}
       <main id="main-content" ref={main} tabIndex={-1} className="frame main-content">
         <div className="site-notices" aria-live="polite">
-          {notice && (
+          {notice && notice.token === noticeToken && (
             <div className={`notice notice-${notice.tone}`}>
               <span>{notice.message}</span>
               <button type="button" aria-label="Dismiss message" onClick={() => setNotice(null)}>Dismiss</button>

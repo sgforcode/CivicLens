@@ -19,14 +19,6 @@
   padding: 28px;
 }
 
-.admin-filters select,
-.admin-filters select:last-child {
-  align-self: start;
-  width: auto;
-  min-height: 41px;
-  max-width: min(100%, 180px);
-}
-
 .admin-page .results-heading h2 { font-size: 20px; }
 
 .admin-table-scroll {
@@ -163,7 +155,7 @@
 }
 
 .admin-field > :is(input, textarea, select, .field-error, .category-help) { grid-column: 1 / -1; }
-.admin-field > :is(input, textarea, select) { padding: 16px; border-radius: 9px; }
+.admin-field > :is(input, textarea) { padding: 16px; border-radius: 9px; }
 .admin-field textarea { min-height: 108px; }
 .admin-field .field-hint { font-size: 12px; }
 
