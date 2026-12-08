@@ -1,3 +1,6 @@
+# Local Docker Compose environment
+/.env
+
 # Node and dotenv rules scoped to the backend and frontend.
 
 # Backend

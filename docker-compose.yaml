@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: civiclens
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${CIVICLENS_DB_PASSWORD:?Set CIVICLENS_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PWD:?Set DB_PWD in backend/.env and link the project .env to it, or pass --env-file backend/.env}
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
@@ -30,7 +30,7 @@ services:
       DB_PORT: "5432"
       DB_NAME: civiclens
       DB_USER: postgres
-      DB_PWD: ${CIVICLENS_DB_PASSWORD:?Set CIVICLENS_DB_PASSWORD}
+      DB_PWD: ${DB_PWD:?Set DB_PWD in backend/.env and link the project .env to it, or pass --env-file backend/.env}
     depends_on:
       db:
         condition: service_healthy
