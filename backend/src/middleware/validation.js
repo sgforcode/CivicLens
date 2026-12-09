@@ -33,6 +33,8 @@ const email = value =>
 const password = value => typeof value === "string" && value.length > 0;
 const newPassword = value =>
   typeof value === "string" && value.length >= 8 && Buffer.byteLength(value, "utf8") <= 72;
+const registrationPassword = value =>
+  typeof value === "string" && value.length >= 8 && value.length <= 72 && !/[^A-Za-z0-9]/.test(value);
 
 function validateBody(rules, required, requireFields = false) {
   return (req, res, next) => {
@@ -63,7 +65,7 @@ const issueFields = {
   category: (value) => value === null || category(value),
 };
 
-const validateRegister = validateBody({ fullname: textField(100), email, password: newPassword }, ["fullname", "email", "password"]);
+const validateRegister = validateBody({ fullname: textField(100), email, password: registrationPassword }, ["fullname", "email", "password"]);
 const validateLogin = validateBody({ email, password }, ["email", "password"]);
 const validatePasswordChange = validateBody({ email, currentPassword: password, newPassword }, ["currentPassword", "newPassword"]);
 const validateIssueCreate = validateBody({
