@@ -33,14 +33,9 @@ CivicLens is a full-stack community issue tracker. When reports about problems l
 
 ## System architecture
 
-```mermaid
-flowchart LR
-    Browser["Browser"] -->|"HTTPS :443"| Host["Host Nginx on AWS EC2"]
-    Host -->|"HTTP 127.0.0.1:8080"| Frontend["Docker frontend<br/>Nginx serves the React build"]
-    Frontend -->|"/api requests · port 4001"| Backend["Express backend container"]
-    Backend -->|"SQL · port 5432"| DB[("PostgreSQL container")]
-    DB --- Volume[("Persistent Docker volume")]
-```
+![System Architecture](docs/diagrams/system-architecture.svg)
+
+The host Nginx receives HTTPS on port 443 and forwards requests to `127.0.0.1:8080`. The frontend proxies API requests to port 4001; PostgreSQL uses port 5432.
 
 The frontend container serves the React entry page for client-side routes and proxies API requests over the Compose network. It strips the `/api` prefix for Express routes, preserving `/api/auth/me` as defined by the session endpoint.
 
@@ -66,7 +61,46 @@ docker-compose.yaml          Local development stack
 docker-compose.prod.yaml     Production stack
 ```
 
+### Software architecture: MVC-inspired separation
+
+CivicLens uses a separate React frontend and Express API backend, with responsibilities organized around the Model–View–Controller (MVC) pattern. This is an MVC-inspired structure rather than traditional server-rendered MVC.
+
+![Mvc](docs/diagrams/mvc.svg)
+
+- **Model:** Represents data and relationships and supports database operations.
+- **View:** Displays information and handles user interactions.
+- **Controller:** Processes requests and coordinates application logic.
+- **Routes and middleware:** Direct requests and perform reusable checks. The exact checks and their order depend on the endpoint.
+
+### Backend request flow
+
+![Middleware](docs/diagrams/middleware.svg)
+
+Middleware handles authentication (who is the user?), authorization (what can they do?) and validation (is the input valid?).
+
+### Database relationships
+
+![Database](docs/diagrams/database.svg)
+
+Conceptual relationship diagram, not a complete database schema. An issue may remain after its creator account is deleted. Votes are retained with the report.
+
+Sequelize is an object-relational mapper (ORM) that helps the JavaScript backend interact with PostgreSQL. Migrations record changes to the database structure and data so they can be applied consistently across environments.
+
+### AI-assisted frontend development
+
+The frontend was developed using a design-led, AI-assisted workflow. Product requirements and Figma designs provided the starting point; Codex assisted with React implementation, styling and interactions. Human review and iteration helped refine the result.
+
+![Ai Workflow](docs/diagrams/ai-workflow.svg)
+
+The workflow uses `AGENTS.md` for project-level instructions, `SKILL.md` for specialized skills, TOML files for structured configuration and `tasks.md` for the implementation plan. Figma MCP (Model Context Protocol) provides design context to the coding agent. The folder-shaped tabs and their interactions are an example of design-led refinement.
+
 ## Local development
+
+Docker packages the application and its dependencies into images. Containers are running instances of those images. Docker Compose configures and manages the services together.
+
+![Docker](docs/diagrams/docker.svg)
+
+Docker Compose manages the frontend, backend and PostgreSQL containers on a shared network. PostgreSQL uses a prebuilt image. The named volume preserves database data across container replacement.
 
 ### Docker Compose (recommended)
 
@@ -105,6 +139,8 @@ Open the URL Vite prints, typically [http://localhost:5173](http://localhost:517
 
 ## Environment configuration
 
+Environment variables separate configuration and secrets from application code.
+
 Example `backend/.env` values for local development:
 
 ```dotenv
@@ -130,6 +166,12 @@ SALT=12
 
 The backend has **25 Jest and Supertest tests** covering migrations, API validation, authentication, permissions, concurrent voting, moderation, and activity history. CI provides disposable PostgreSQL. For local testing, use a dedicated PostgreSQL instance with a role that has `CREATEDB` permission. The integration suite creates a fresh database for each test that uses it.
 
+Jest defines and runs tests and checks their results. Supertest sends HTTP requests to the Express application from test code.
+
+![Testing](docs/diagrams/testing.svg)
+
+For example, an API test can check that a protected request without a valid login token is rejected. A rejected request is a passing test when rejection is the expected behavior. The frontend production build check verifies buildability, not all browser interactions.
+
 From `backend/`, install dependencies and run the suite with your isolated test connection:
 
 ```sh
@@ -152,21 +194,19 @@ CivicLens runs on an Ubuntu AWS EC2 instance. An Elastic IP provides a stable pu
 
 [Production Compose](docker-compose.prod.yaml) runs the frontend, API, and database. The frontend image builds React with Vite and serves it with Nginx. The API container runs Sequelize migrations, then starts Express with `node app.js`. PostgreSQL data persists in a named Docker volume across container updates. The production Compose configuration specifies restart policies and health checks for the API and database, with the frontend starting after the API is healthy.
 
+### Two Nginx instances
+
+![Nginx](docs/diagrams/nginx.svg)
+
+| Local development | Production |
+| --- | --- |
+| Vite development server | Nginx serves the Vite production build |
+| `docker-compose.yaml` | `docker-compose.prod.yaml` |
+| Local environment configuration | Private EC2 environment configuration |
+
 ## CI/CD
 
-```mermaid
-flowchart TD
-    Push["Branch push or pull request to main"] --> CI["GitHub Actions<br/>Backend tests and frontend build"]
-    CI -->|"Both checks pass"| Merge["Manual PR merge into protected main"]
-    Merge --> Main["Latest commit on main"]
-    Timer["EC2 systemd timer<br/>Approximately every five minutes"] --> Verify["Pull deployment checks CI for the exact main SHA"]
-    Main --> Verify
-    Verify -->|"CI succeeded for that SHA"| Backup["Back up PostgreSQL"]
-    Verify -->|"CI pending or failed"| Skip["Skip deployment"]
-    Backup --> Deploy["Build images and update Compose containers"]
-    Deploy --> Health["Check deployment health"]
-    Health -->|"Healthy"| Record["Record the deployed commit SHA"]
-```
+![Ci Cd](docs/diagrams/ci-cd.svg)
 
 The [GitHub Actions workflow](.github/workflows/ci-cd.yml) runs on every branch push and on pull requests targeting `main`. The **Backend Tests** and **Frontend Build** checks must pass before a pull request is merged manually into protected `main`. The push to `main` triggers its own CI run.
 
@@ -178,6 +218,8 @@ Deployment is pull-based. A systemd timer on EC2 runs about every five minutes. 
 - Database credentials and JWT signing secrets are supplied through private environment configuration. Only public settings belong in `VITE_*` variables.
 - HTTPS terminates at host Nginx. The frontend's published port binds to loopback, and production Compose keeps the Express and PostgreSQL ports on the internal Docker network.
 - PostgreSQL is backed up before deployment.
+
+Public endpoints do not require authentication.
 
 ## Future improvements
 
