@@ -55,12 +55,14 @@ function PageHeading({ title, intro, eyebrow, children }) {
   );
 }
 
-function Field({ label, name, error, hint, children }) {
+function Field({ label, name, error, hint, hintBelow = false, children }) {
+  const hintText = hint && <span className="field-hint" id={`${name}-hint`}>{hint}</span>;
   return (
     <div className="field">
       <label className="field-label" htmlFor={name}>{label}</label>
-      {hint && <span className="field-hint" id={`${name}-hint`}>{hint}</span>}
+      {!hintBelow && hintText}
       {children}
+      {hintBelow && hintText}
       {error && <span className="field-error" id={`${name}-error`}>{error}</span>}
     </div>
   );
@@ -481,6 +483,14 @@ export function AuthForm({ mode = 'sign-in' }) {
   return <AccountFields key={mode} register={register} />;
 }
 
+const registerPasswordHint = 'Use only letters A–Z and numbers 0–9.';
+
+function registerPasswordError(password) {
+  if (password.length < 8 || password.length > 72) return 'Use 8 to 72 characters.';
+  if (/[^A-Za-z0-9]/.test(password)) return 'Your password contains unsupported characters.';
+  return '';
+}
+
 function AccountFields({ register }) {
   const { signIn } = useSession();
   const setNotice = useNotice();
@@ -491,9 +501,13 @@ function AccountFields({ register }) {
   const [email, setEmail] = useState(location.state?.email || '');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
+  const [registerSubmitted, setRegisterSubmitted] = useState(false);
   const [failure, setFailure] = useState('');
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
+  const passwordError = register
+    ? registerSubmitted && registerPasswordError(password)
+    : errors.password;
 
   async function submit(event) {
     event.preventDefault();
@@ -501,8 +515,13 @@ function AccountFields({ register }) {
     const nextErrors = {};
     if (register && (!fullname.trim() || countCharacters(fullname.trim()) > 100)) nextErrors.fullname = 'Enter a name of up to 100 characters.';
     if (email.length > 100 || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email.trim())) nextErrors.email = 'Enter a valid email address.';
-    if (!password) nextErrors.password = 'Enter your password.';
-    else if (register && (password.length < 8 || new TextEncoder().encode(password).length > 72)) nextErrors.password = 'Use at least 8 characters and no more than 72 bytes.';
+    if (register) {
+      setRegisterSubmitted(true);
+      const error = registerPasswordError(password);
+      if (error) nextErrors.password = error;
+    } else if (!password) {
+      nextErrors.password = 'Enter your password.';
+    }
     setErrors(nextErrors);
     setFailure('');
     if (Object.keys(nextErrors).length) {
@@ -551,9 +570,9 @@ function AccountFields({ register }) {
           <Field label="Email address" name="email" error={errors.email}>
             <input id="email" name="email" type="email" placeholder="you@example.com" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} required aria-invalid={Boolean(errors.email)} aria-describedby={describe('email', false, errors.email)} />
           </Field>
-          <Field label="Password" name="password" hint={register ? 'Use at least 8 characters.' : undefined} error={errors.password}>
+          <Field label="Password" name="password" hint={register ? registerPasswordHint : undefined} hintBelow={register} error={passwordError}>
             <div className="password-field">
-              <input id="password" name="password" type={showPassword ? 'text' : 'password'} placeholder={register ? 'Create a password' : 'Enter your password'} autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} required aria-invalid={Boolean(errors.password)} aria-describedby={describe('password', register, errors.password)} />
+              <input id="password" name="password" type={showPassword ? 'text' : 'password'} placeholder={register ? 'Create a password' : 'Enter your password'} autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} required aria-invalid={Boolean(passwordError)} aria-describedby={describe('password', register, passwordError)} />
               <button type="button" aria-controls="password" aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Hide' : 'Show'}</button>
             </div>
           </Field>

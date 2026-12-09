@@ -198,7 +198,14 @@ test('B3: invalid IDs, filters, bodies, status, and writable fields return JSON 
 });
 
 test('B4: registration and first login promote only viewers, and auth uses a verified current user', async () => {
-  const signup = { fullname: 'New Viewer', email: 'viewer@example.test', password };
+  const signup = { fullname: 'New Viewer', email: 'viewer@example.test', password: 'Viewer12' };
+  for (const invalid of ['Viewer1', 'a'.repeat(73), 'Viewer12!', 'Viewer12😀', 'Viewer12\n']) {
+    await api.post('/auth/register').send({ ...signup, password: invalid })
+      .expect(400, { message: 'Invalid or unsupported field: password' });
+  }
+  await api.post('/auth/register')
+    .send({ ...signup, email: 'long-password@example.test', password: 'a'.repeat(72) })
+    .expect(200);
   const created = await api.post('/auth/register').send(signup).expect(200);
   expect(created.body.newUser).toMatchObject({ email: signup.email, role: 'viewer' });
   expect(created.body.newUser).not.toHaveProperty('password');
@@ -207,7 +214,7 @@ test('B4: registration and first login promote only viewers, and auth uses a ver
   await api.post('/issues').set('Authorization', token).send(draft).expect(403);
   await api.post('/auth/login').send({ email: signup.email, password: 'incorrect' }).expect(403);
   expect((await User.findOne({ where: { email: signup.email } })).role).toBe('viewer');
-  await api.post('/auth/login').send({ email: signup.email, password })
+  await api.post('/auth/login').send({ email: signup.email, password: signup.password })
     .expect(200).expect(({ body }) => expect(body.role).toBe('editor'));
   await api.post('/issues').set('Authorization', token).send(draft).expect(201);
 
