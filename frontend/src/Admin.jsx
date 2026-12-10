@@ -29,7 +29,7 @@ function AdminHeading({ label, title, children }) {
     <header className="admin-heading">
       <p className="eyebrow">{label}</p>
       <h1>{title}</h1>
-      <p>{children}</p>
+      {children && <p>{children}</p>}
     </header>
   );
 }
@@ -114,9 +114,7 @@ export function AdminIssues({ filters, onFilter, data, previous, totals, loading
   const shown = data ?? (loading ? previous : undefined);
   return (
     <div className="admin-page">
-      <AdminHeading label="Admin workspace / Issues" title="Keep your community moving.">
-        Review reports, keep details accurate, and share progress with everyone.
-      </AdminHeading>
+      <AdminHeading label="Admin workspace / Issues" title="Keep your community moving." />
       <MetricCards className="admin-metrics" label="Filter reports by status" items={issueMetrics} totals={totals} selected={filters.status} onChange={value => onFilter('status', value)} />
       <section className="issue-feed admin-issue-feed" aria-labelledby="admin-issue-results">
         <AdminFilters filters={filters} onFilter={onFilter} categories={(data ?? previous)?.categories} />
@@ -190,9 +188,7 @@ export function AdminUsers({ filters, onFilter, data, previous, totals, loading,
 
   return (
     <div className="admin-page">
-      <AdminHeading label="Admin workspace / Users" title="People behind the progress.">
-        View community accounts and manage access responsibly.
-      </AdminHeading>
+      <AdminHeading label="Admin workspace / Users" title="People behind the progress." />
       <MetricCards className="admin-metrics" label="Filter accounts by role" items={metrics} totals={totals} selected={filters.role} onChange={value => onFilter('role', value)} />
       <div className={selection ? 'admin-user-layout admin-user-layout-confirming' : 'admin-user-layout'}>
         <section className="issue-feed" aria-labelledby="admin-user-results">
