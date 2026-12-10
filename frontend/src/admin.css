@@ -138,14 +138,6 @@
   justify-items: start;
 }
 
-.admin-back {
-  justify-self: start;
-  color: var(--muted);
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.admin-back:hover { text-decoration: underline; }
 .admin-issue-form { gap: 24px; padding: 32px; border-radius: var(--radius); }
 
 .admin-field {
@@ -265,7 +257,7 @@
 .admin-brand {
   display: flex;
   align-items: center;
-  gap: 36px;
+  gap: var(--s1);
 }
 
 .admin-label {
@@ -282,16 +274,14 @@
 }
 
 .admin-header-layout .main-nav a { white-space: nowrap; }
-.admin-header-layout .main-nav a span { margin-inline-start: 4px; }
 .admin-header-account { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .admin-header-account .account-link { color: var(--muted); font-size: 13px; white-space: nowrap; }
 
 @media (max-width: 1023px) {
-  .admin-header-layout, .admin-brand { gap: 16px; }
+  .admin-header-layout { gap: 16px; }
 }
 
 @media (max-width: 767px) {
   .admin-header-layout { gap: 8px 12px; }
   .admin-header-layout .main-nav { width: 100%; }
-  .admin-brand { gap: 12px; }
 }
