@@ -45,12 +45,14 @@ function Status({ value }) {
 function PageHeading({ title, intro, eyebrow, children }) {
   return (
     <header className="page-heading">
-      <div>
-        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h1 className="page-title">{title}</h1>
-        {intro && <p className="page-intro">{intro}</p>}
-      </div>
-      {children}
+      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+      {children ? (
+        <div className="page-title-row">
+          <h1 className="page-title">{title}</h1>
+          {children}
+        </div>
+      ) : <h1 className="page-title">{title}</h1>}
+      {intro && <p className="page-intro">{intro}</p>}
     </header>
   );
 }
@@ -130,7 +132,7 @@ function IssueMetrics({ mine, selected, counts, onChange }) {
 function CommunityGuide() {
   return (
     <aside className="community-guide" aria-label="Community guidance">
-      <section className="guide-panel">
+      <section className="guide-panel community-guide-panel">
         <h2>A little action.<br />A lasting difference.</h2>
         <ol>
           <li><h3>Spot an issue</h3><p>Something broken, unsafe, or in need of care? Start here.</p></li>
@@ -213,7 +215,7 @@ export function Browse({ mine = false }) {
       <PageHeading
         eyebrow={mine ? 'Your contribution' : 'Your neighborhood, in focus'}
         title={mine ? 'My issues' : 'Small reports. Better places.'}
-        intro={mine ? 'A small action from you can make a big difference for everyone.' : 'Report a problem, follow its progress, and support what matters to your community.'}
+        intro={mine ? 'A small action from you can make a big difference for everyone.' : undefined}
       >
         <Link className="button action-link" to="/issues/new"><span aria-hidden="true">+</span>{session?.role === 'viewer' ? 'Sign in to report' : 'Report an issue'}</Link>
       </PageHeading>
