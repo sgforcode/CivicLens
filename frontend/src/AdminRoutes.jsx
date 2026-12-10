@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AdminIssueConfirmation, AdminIssueForm, AdminIssues, AdminUsers } from './Admin';
 import { api, useNotice, useSession } from './service';
 import { useFilteredList } from './useFilteredList';
@@ -313,7 +313,6 @@ function AdminIssueRequest({ id, confirming }) {
   if (!path || request.error || request.loading) {
     return (
       <div className="admin-page">
-        <Link className="admin-back" to={queueLink}>← Back to all reports</Link>
         {!path || request.error?.status === 404 ? <h1>Issue not found</h1>
           : request.loading ? <p className="feedback" role="status">Loading report…</p>
           : <div className="register-feedback">

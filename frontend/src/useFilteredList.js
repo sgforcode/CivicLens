@@ -32,7 +32,8 @@ export function useFilteredList(path, { scope, search, token, onFailure, live = 
           setAggregate(next);
         }
         setRequest(previous => {
-          if (background && previous.data) {
+          const sameLiveList = live && previous.path === path && previous.token === token;
+          if ((background || sameLiveList) && previous.data) {
             const votes = new Map(previous.data.getAll.map(issue => [issue.id, issue.votes]));
             const getAll = data.getAll.map(issue => ({
               ...issue, votes: Math.max(issue.votes, votes.get(issue.id) ?? 0),
@@ -82,6 +83,7 @@ export function useFilteredList(path, { scope, search, token, onFailure, live = 
 
   return {
     loading,
+    refreshingCurrent: loading && request.path === path && request.token === token,
     data: loading ? undefined : request.data,
     previous,
     categories: sameResource ? request.data?.categories : undefined,

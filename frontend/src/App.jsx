@@ -5,6 +5,8 @@ import { AdminAccountsRoute, AdminIssueRoute, AdminQueueRoute } from './AdminRou
 import { AuthForm, Browse, Detail, IssueForm, NotFound } from './pages';
 import { NoticeContext, useSession } from './service';
 
+const reportingRoles = ['editor', 'admin'];
+
 function RequireEditor({ children }) {
   const location = useLocation();
   const { session, checking, restoreError, retrySession } = useSession();
@@ -16,7 +18,7 @@ function RequireEditor({ children }) {
     </div>
   );
   if (!session) return <Navigate to="/sign-in" state={{ from: location.pathname + location.search }} replace />;
-  if (!['editor', 'admin'].includes(session.role)) return (
+  if (!reportingRoles.includes(session.role)) return (
     <div className="feedback">
       <h1>Sign in again to report an issue</h1>
       <p>Reporting is available once your account has signed in.</p>
@@ -41,7 +43,6 @@ function RequireAdmin() {
     <section className="feedback">
       <h1>Administrator access required</h1>
       <p>Sign in with an administrator account to open this workspace.</p>
-      <Link to="/issues">Back to community</Link>
     </section>
   );
   return <Outlet />;
@@ -115,13 +116,13 @@ export default function App() {
           <Link to="/issues" className="wordmark">CivicLens</Link>
           <nav aria-label="Primary" className="main-nav">
             <NavLink to="/issues" end>Community</NavLink>
-            {session?.role === 'editor' && (
+            {reportingRoles.includes(session?.role) && (
               <Link to="/issues/mine" aria-current={minePage ? 'page' : undefined}>My issues</Link>
             )}
-            {session?.role === 'admin' && <Link to="/admin/issues">Admin workspace</Link>}
+            {session?.role === 'admin' && <Link to="/admin/issues">Admin workspace <span aria-hidden="true">↗</span></Link>}
           </nav>
           <div className="header-account">
-            {authPage ? <Link className="account-link" to="/issues">← Back to community</Link>
+            {authPage ? null
               : checking ? <span className="account-pending" role="status">Checking sign-in…</span>
               : session ? <>
                 {session.fullname && <span className="header-account-name">{session.fullname}</span>}

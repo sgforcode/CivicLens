@@ -303,7 +303,6 @@ export function AdminIssueForm({ issue, queueLink, deleteLink, onSave, onLoadLat
 
   return (
     <div className="admin-page">
-      <Link className="admin-back" to={queueLink}>← Back to all reports</Link>
       <AdminHeading label={`Admin workspace / Report ${issueDisplayId(issue.id)}`} title="Manage issue">
         Update report details and keep the community informed about its progress.
       </AdminHeading>

@@ -20,6 +20,7 @@
   --on-action: var(--white);
   --selection-surface: var(--white);
   --surface: color-mix(in srgb, var(--canvas), var(--white) 55%);
+  --edit-action-surface: color-mix(in srgb, var(--surface-secondary), var(--ink) 5%);
   --surface-hover: color-mix(in srgb, var(--surface-secondary), var(--ink) 7%);
   --surface-pressed: color-mix(in srgb, var(--surface-secondary), var(--ink) 13%);
   --disabled-surface: color-mix(in srgb, var(--surface-secondary), var(--ink) 10%);
@@ -70,6 +71,7 @@ button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+:is(input:not([type="radio"], [type="checkbox"]), select, textarea):focus-visible { outline-offset: -2px; }
 h1, h2, p { margin: 0; }
 
 .frame { width: min(100% - var(--gutter) * 2, 1312px); margin-inline: auto; }
@@ -79,6 +81,7 @@ h1, h2, p { margin: 0; }
 .main-nav { display: flex; flex-wrap: wrap; gap: var(--s1); }
 .main-nav a, .account-link { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; font-size: 14px; min-height: 40px; }
 .main-nav a { border-radius: 9px; padding: 10px 16px; background: var(--surface-secondary); }
+.main-nav a > span { margin-inline-start: var(--half-space); }
 .main-nav a:hover { background: var(--surface-hover); }
 .main-nav a:active { background: var(--surface-pressed); }
 .main-nav a[aria-current="page"] { color: var(--on-action); background: var(--action); font-size: 13px; font-weight: 600; }
@@ -111,6 +114,7 @@ h1, h2, p { margin: 0; }
 .button:active, .action-link:active { background: var(--action-pressed); }
 .button-secondary { color: var(--ink); background: var(--surface-secondary); }
 .button-secondary:hover { color: var(--ink); background: var(--surface-hover); }
+.issue-row-edit { background: var(--edit-action-surface); }
 .button-secondary:active { background: var(--surface-pressed); }
 .save-spinner {
   width: 1em;
@@ -186,6 +190,7 @@ h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: 1fr;
   gap: 16px;
+  padding-block-start: var(--s2);
 }
 
 .issue-metrics { margin-bottom: 28px; }
@@ -286,8 +291,10 @@ h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
 .status-in_progress { background: var(--warning-surface); color: var(--warning-ink); }
 .status-closed { background: var(--status-closed-surface); color: var(--success-ink); }
 .vote-button { white-space: nowrap; }
+.vote-button[aria-busy="true"] { cursor: wait; }
+.vote-number { display: inline-block; font-variant-numeric: tabular-nums; }
 .vote-compact { flex: 0 0 auto; }
-.vote-compact .vote-button { display: grid; min-width: 70px; min-height: 58px; gap: 2px; background: var(--surface); color: var(--ink); text-align: center; font-size: 11px; font-weight: 400; }
+.vote-compact .vote-button { min-width: 70px; min-height: 58px; gap: var(--s1); background: var(--surface); color: var(--ink); text-align: center; font-size: 11px; font-weight: 400; }
 .vote-compact .vote-button strong { font-size: 14px; font-weight: 600; }
 .vote-compact .vote-button:hover, .button-light:hover { background: var(--surface-hover); color: var(--ink); }
 .vote-compact .vote-button:active, .button-light:active { background: var(--surface-pressed); }
@@ -315,9 +322,9 @@ h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
 .detail-meta .issue-status { padding: 14px; }
 .detail-meta .issue-status::before { content: '●'; margin-right: 6px; font-size: 10px; }
 .issue-facts, .status-journey { display: grid; margin: 0; padding: 0; gap: 14px; }
-.issue-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--surface-secondary); border-radius: var(--radius-row); padding: 20px; }
+.issue-facts { grid-template-columns: repeat(2, minmax(0, max-content)); column-gap: var(--s4); }
 .issue-facts dt { color: var(--muted); text-transform: uppercase; font-size: 10px; font-weight: 600; }
-.issue-facts dd { margin: 12px 0 0; }
+.issue-facts dd { margin: var(--half-space) 0 0; font-size: 13px; }
 .status-journey { grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; }
 .status-journey li { display: grid; gap: 6px; padding: 18px; background: var(--surface-secondary); border-radius: var(--radius-row); font-size: 14px; }
 .status-journey li[aria-current] { background: var(--selection-surface); box-shadow: inset 0 0 0 1px var(--selection-border); }
@@ -370,6 +377,7 @@ h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
 .form-privacy { color: var(--muted); font-size: 12px; }
 .report-form textarea { min-height: 138px; }
 .report-form .form-actions .button, .owner-actions .button, .vote-panel .button { min-height: 47px; font-size: 13px; }
+.view-issue-action { margin-inline-start: auto; }
 .auth-panel .form-actions .button { min-height: 52px; }
 .report-form :is(input, textarea), .auth-panel input { padding: 16px; }
 .report-form :is(input, textarea, select), .admin-field > select, .auth-panel input { border-color: var(--input-border); font-size: 14px; }
@@ -383,6 +391,7 @@ h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
 .auth-invitation > .eyebrow { color: var(--success-ink); }
 .auth-invitation > h2 { font-size: clamp(24px, 3.3vw, 46px); line-height: 1.4; }
 .auth-invitation > p:not(.eyebrow) { color: var(--muted); }
+.auth-example, .auth-guest { margin-block-start: var(--s1); }
 .auth-example { display: grid; gap: 10px; padding: 20px; border-radius: var(--radius-row); background: var(--surface-secondary); overflow-wrap: anywhere; }
 .auth-example .eyebrow { color: var(--success-ink); }
 .auth-example a { color: inherit; }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, useNotice, useSession } from './service';
 import { useUnsavedChanges } from './useUnsavedChanges';
@@ -70,13 +70,33 @@ function Field({ label, name, error, hint, hintBelow = false, children }) {
   );
 }
 
-function Vote({ issue, onVote, compact = false, hideCount = false }) {
+function VoteCount({ value }) {
+  const count = useRef(null);
+  const previous = useRef(value);
+
+  useLayoutEffect(() => {
+    const increased = value > previous.current;
+    previous.current = value;
+    if (!increased || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const animation = count.current.animate(
+      [{ transform: 'translateY(0.25em)', opacity: 0.45 }, { transform: 'translateY(0)', opacity: 1 }],
+      { duration: 240, easing: 'ease-out' },
+    );
+    return () => animation.cancel();
+  }, [value]);
+
+  return <span className="vote-number" ref={count}>{number.format(value)}</span>;
+}
+
+function Vote({ issue, onVote, compact = false }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const inFlight = useRef(false);
   const tooltipId = useId();
   const closed = issue.status === 'closed';
+  const label = compact ? 'Vote' : 'Vote for this issue';
 
   async function vote() {
     if (closed || inFlight.current) return;
@@ -103,11 +123,10 @@ function Vote({ issue, onVote, compact = false, hideCount = false }) {
 
   return (
     <div className={compact ? "vote-control vote-compact" : "vote-control"}>
-      {!compact && !hideCount && <span className="vote-count" aria-label={`${issue.votes} ${issue.votes === 1 ? 'vote' : 'votes'}`}>{number.format(issue.votes)}</span>}
       <span className="vote-button-wrap" tabIndex={closed ? 0 : undefined} aria-describedby={closed ? tooltipId : undefined}>
-        <button type="button" className="button button-secondary vote-button" onClick={vote} disabled={pending || closed} data-closed={closed || undefined} aria-label={pending ? `Recording vote for ${issue.title}` : `Vote for ${issue.title}, ${number.format(issue.votes)} votes`}>
-          {compact && <strong aria-hidden="true">↑ {number.format(issue.votes)}</strong>}
-          {!compact && <span aria-hidden="true">↑</span>} {pending ? 'Voting…' : compact ? 'Vote' : 'Vote for this issue'}
+        <button type="button" className="button button-secondary vote-button" onClick={vote} disabled={closed} aria-disabled={pending || undefined} aria-busy={pending || undefined} data-closed={closed || undefined} aria-label={`${label}: ${issue.title}, ${number.format(issue.votes)} votes`}>
+          {compact && <strong aria-hidden="true">↑ <VoteCount value={issue.votes} /></strong>}
+          {!compact && <span aria-hidden="true">↑</span>} {label}
         </button>
         {closed && <span className="vote-tooltip" id={tooltipId} role="tooltip">{closedVoteMessage}</span>}
       </span>
@@ -122,9 +141,7 @@ function Category({ value }) {
 }
 
 function IssueMetrics({ mine, selected, counts, onChange }) {
-  const items = mine
-    ? [['all', 'Reports created'], ['open', 'Open reports'], ['in_progress', 'In progress'], ['closed', 'Closed reports']]
-    : [['all', 'All issues'], ...Object.entries(statuses)];
+  const items = [['all', mine ? 'Issues reported' : 'All issues'], ...Object.entries(statuses)];
   return <MetricCards className="issue-metrics" label="Filter by issue status"
     items={items.map(([key, label]) => ({ key, label }))} totals={counts} selected={selected} onChange={onChange} />;
 }
@@ -215,7 +232,6 @@ export function Browse({ mine = false }) {
       <PageHeading
         eyebrow={mine ? 'Your contribution' : 'Your neighborhood, in focus'}
         title={mine ? 'My issues' : 'Small reports. Better places.'}
-        intro={mine ? 'A small action from you can make a big difference for everyone.' : undefined}
       >
         <Link className="button action-link" to="/issues/new"><span aria-hidden="true">+</span>{session?.role === 'viewer' ? 'Sign in to report' : 'Report an issue'}</Link>
       </PageHeading>
@@ -243,7 +259,7 @@ export function Browse({ mine = false }) {
           )}
           {data?.total === 0 && <Feedback>{filtered ? 'No issues match these filters.' : mine ? 'You haven’t reported any issues yet.' : 'No issues have been reported yet.'}</Feedback>}
           {Boolean(visible.length) && (
-            <ul className="issue-register" role="list" inert={loading || undefined} aria-busy={loading || undefined}>
+            <ul className="issue-register" role="list" inert={(loading && !request.refreshingCurrent) || undefined} aria-busy={loading || undefined}>
               {visible.map(issue => (
                 <li className="issue-row" key={issue.id}>
                   <div className="issue-summary">
@@ -255,7 +271,7 @@ export function Browse({ mine = false }) {
                     <Status value={issue.status} />
                     {mine ? <>
                       <Link className="button button-light" to={`/issues/${issue.id}`} state={{ from: browsePath }} aria-label={`View ${issue.title}`}>View</Link>
-                      <Link className="button button-secondary" to={`/issues/${issue.id}/edit`} state={{ from: browsePath }} aria-label={`Edit ${issue.title}`}>Edit</Link>
+                      <Link className="button button-secondary issue-row-edit" to={`/issues/${issue.id}/edit`} state={{ from: browsePath }} aria-label={`Edit ${issue.title}`}>Edit</Link>
                       <Link className="button delete-action" to={`/issues/${issue.id}/delete`} state={{ from: browsePath }} aria-label={`Delete ${issue.title}`}>Delete</Link>
                     </> : <Vote issue={issue} onVote={updateVote} compact />}
                   </div>
@@ -434,9 +450,8 @@ export function Detail({ confirming = false }) {
 
   return (
     <>
-      <Link className="back-link" to={back}>← Back to {back.startsWith('/issues/mine') ? 'my issues' : 'community'}</Link>
       <PageHeading eyebrow={`Report ${issueDisplayId(issue.id)}`} title={issue.title} />
-      <div className="detail-meta"><Status value={issue.status} /><span>Reported by {editable ? 'you' : 'a resident'} · {reportedOn}</span></div>
+      <div className="detail-meta"><Status value={issue.status} /><span>Reported by {editable ? 'you' : 'a resident'} · Last updated {date.format(new Date(issue.updatedAt))}</span></div>
       <div className="detail-columns">
         <div className="detail-stack">
           <section className="detail-panel">
@@ -456,9 +471,9 @@ export function Detail({ confirming = false }) {
         <aside className="detail-stack" aria-label="Issue actions">
           <section className="detail-panel vote-panel">
             <h2 className="eyebrow">Community support</h2>
-            <strong className="support-total">{number.format(issue.votes)} {issue.votes === 1 ? 'vote' : 'votes'}</strong>
+            <strong className="support-total"><VoteCount value={issue.votes} /> {issue.votes === 1 ? 'vote' : 'votes'}</strong>
             {issue.status !== 'closed' && <p>Does this affect you too? Add your vote to help make it visible.</p>}
-            <Vote issue={issue} onVote={result.update} hideCount />
+            <Vote issue={issue} onVote={result.update} />
           </section>
           {editable && <section className="detail-panel owner-actions">
             <h2>Your report</h2><p>You can update the details or delete this issue. Its status is managed by an admin.</p>
@@ -617,7 +632,6 @@ export function IssueForm({ mode }) {
 
   if (editing && !result.issue) return (
     <div className="content-narrow">
-      <Link className="back-link" to="/issues">← Back to issues</Link>
       <IssueUnavailable result={result} />
     </div>
   );
@@ -641,6 +655,7 @@ function IssueFields({ issue }) {
   const navigate = useNavigate();
   const location = useLocation();
   const protectedFailure = useProtectedFailure();
+  const [savedIssue, setSavedIssue] = useState(issue);
   const [values, setValues] = useState(issue
     ? { title: issue.title, description: issue.description, category: issue.category ?? '' }
     : emptyIssue);
@@ -683,12 +698,19 @@ function IssueFields({ issue }) {
         setFailure('The server did not return your saved changes. Your edits are still here.');
         return;
       }
-      setNotice(issue ? 'Changes saved.' : 'Issue reported.');
-      allowNavigation();
-      navigate(`/issues/${saved.id}`, {
-        replace: true,
-        state: { from: location.state?.from },
-      });
+      if (issue) {
+        setSavedIssue(saved);
+        setValues({ title: saved.title, description: saved.description, category: saved.category ?? '' });
+        setNotice('Changes saved.');
+        window.scrollTo(0, 0);
+      } else {
+        setNotice('Issue reported.');
+        allowNavigation();
+        navigate(`/issues/${saved.id}`, {
+          replace: true,
+          state: { from: location.state?.from },
+        });
+      }
     } catch (error) {
       if (!protectedFailure(error)) setFailure(message(error));
     } finally {
@@ -699,13 +721,12 @@ function IssueFields({ issue }) {
 
   const back = issue ? `/issues/${issue.id}` : '/issues';
   const changed = name => name === 'category'
-    ? values[name] !== (issue?.[name] ?? '')
-    : normalizeIssueField(name, values[name]) !== normalizeIssueField(name, issue?.[name] ?? '');
+    ? values[name] !== (savedIssue?.[name] ?? '')
+    : normalizeIssueField(name, values[name]) !== normalizeIssueField(name, savedIssue?.[name] ?? '');
   const dirty = fields.some(({ name }) => changed(name));
   const allowNavigation = useUnsavedChanges(dirty);
   return (
     <>
-      <Link className="back-link" to={back}>{issue ? '← Back to your issue' : '← Back to community'}</Link>
       <PageHeading eyebrow={issue ? 'Make an update' : 'Make your neighborhood better'} title={issue ? 'Edit your issue' : 'Report an issue'} intro={issue ? 'Keep the details accurate so your community knows what needs attention.' : 'Tell your community what needs attention. Your report will be public.'} />
       <div className="report-layout">
         <form className="form-stack report-form" noValidate onSubmit={submit}>
@@ -726,8 +747,13 @@ function IssueFields({ issue }) {
             );
           })}
           <div className="form-actions">
-            <SaveButton saving={pending}>{issue ? 'Save changes' : 'Report issue'}</SaveButton>
+            <SaveButton saving={pending} blocked={Boolean(issue) && !dirty}>{issue ? 'Save changes' : 'Report issue'}</SaveButton>
             <Link className="button button-secondary" to={back}>Cancel</Link>
+            {issue && (
+              <Link className="button button-secondary view-issue-action" to={back} state={{ from: location.state?.from }}>
+                View issue <span aria-hidden="true">↗</span>
+              </Link>
+            )}
           </div>
           <p className="form-privacy">No personal information, please. Report details are visible to everyone.</p>
         </form>
