@@ -78,18 +78,12 @@ h1, h2, p { margin: 0; }
 .site-header { background: var(--surface); }
 .header-layout { display: grid; grid-template-columns: auto 1fr auto; align-items: center; min-height: 80px; gap: 36px; }
 .wordmark { display: inline-flex; gap: var(--s1); align-items: center; color: var(--ink); text-decoration: none; font-size: 25px; font-weight: 700; }
-.main-nav { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.main-nav { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); }
 .main-nav a, .account-link { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; font-size: 14px; min-height: 40px; }
-.main-nav a { border-radius: 9px; padding: 10px 16px; background: var(--surface-secondary); }
 .main-nav a > span { margin-inline-start: var(--half-space); }
-.main-nav a:hover { background: var(--surface-hover); }
-.main-nav a:active { background: var(--surface-pressed); }
-.main-nav a[aria-current="page"] { color: var(--on-action); background: var(--action); font-size: 13px; font-weight: 600; }
-.main-nav a[aria-current="page"]:hover { background: var(--action-hover); }
-.main-nav a[aria-current="page"]:active { background: var(--action-pressed); }
+.main-nav a:hover, .main-nav a[aria-current="page"], .account-link:hover { text-decoration: underline; }
 .header-account { grid-column: 3; }
 .account-link { border: 0; padding: 0; background: none; }
-.account-link:hover { text-decoration: underline; }
 .account-pending { color: var(--muted); font-size: 0.875rem; }
 .main-content { flex: 1; padding-block: 44px var(--s6); }
 .main-content:focus { outline: none; }
